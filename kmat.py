@@ -492,7 +492,7 @@ def _build(N, d, pool, budget_terms=None, log=print):
     part = lambda i: os.path.join(pdir, f'job_{i:05d}.npz')
     todo = [i for i in range(len(J)) if not os.path.exists(part(i))]
     if len(todo) < len(J): log(f'  K: {len(J) - len(todo)} of {len(J)} blocks already done', flush=True)
-    roots = [r for r in (os.environ.get('KMAT_WORK') or os.path.join(d, 'kwork')).split(',') if r]   # v6.6: several drives allowed
+    roots = [os.path.abspath(r) for r in (os.environ.get('KMAT_WORK') or os.path.join(d, 'kwork')).split(',') if r]   # v6.7.2: absolute (relative paths were joined twice)   # v6.6: several drives allowed
     for r in roots: os.makedirs(r, exist_ok=True)
     root = roots[0]
     tfile = os.path.join(pdir, 'terms.json'); afile = os.path.join(pdir, 'amem.json'); bfile = os.path.join(pdir, 'bmem.json')

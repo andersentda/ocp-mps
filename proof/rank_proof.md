@@ -1,6 +1,6 @@
 # Proof of the orbital Schmidt-rank formula for Δ² (Γ=4 / bosonic Laughlin ν=1/2)
 
-Status: complete proof, December 2026. Every identity used below was also checked by machine: `ocp/proof/coupling.py` (N=3..6) and `ocp/proof/gram_check.py` (N=3..5).
+Status: complete proof, December 2026. Every identity used below was also checked by machine: `proof/coupling.py` (N=3..6) and `proof/gram_check.py` (N=3..5).
 
 ## Statement
 
