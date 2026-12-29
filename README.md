@@ -174,7 +174,7 @@ Memory control in the K builder is automatic:
 
 ## Resources
 
-These were measured on one machine with 128 physical cores, 500 GB of RAM and three 14 TB NVMe drives. The code changed between runs, so treat the numbers as orders of magnitude.
+These were measured on one machine with 128 physical cores and 500 GB of RAM. The code changed between runs, so treat the numbers as orders of magnitude.
 
 | N | measured |
 |---|---|
