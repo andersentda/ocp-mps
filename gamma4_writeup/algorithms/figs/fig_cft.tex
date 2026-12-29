@@ -1,0 +1,16 @@
+\begin{tikzpicture}[x=10mm]
+  \node[lab,anchor=west] at (-0.6,0.8) {(a) CFT MPS: bond $=$ boson Fock space};
+  \foreach \i/\lab in {0/0,1/1,3/{l-1}} {\node[site] (c\i) at (\i,0) {$B$}; \draw[phys] (c\i)--++(0,-0.65) node[below,lab]{$n_{\lab}$};}
+  \node at (2,0) {$\cdots$};
+  \draw[leg] (c0)--(c1); \draw[leg] (c1)--(1.65,0); \draw[leg] (2.35,0)--(c3);
+  \draw[leg,double] (c3) -- (5.3,0) node[right,lab] {$\bigoplus_{P\le M(l-M)}\mathcal F_P$};
+  \begin{scope}[yshift=-2.1cm]
+  \node[lab,anchor=west] at (-0.6,0.8) {(b) ours: bond $=$ box of dimension $\binom lM$, then the isometry $J$};
+  \foreach \i/\lab in {0/0,1/1,3/{l-1}} {\node[site] (d\i) at (\i,0) {$A$}; \draw[phys] (d\i)--++(0,-0.65) node[below,lab]{$n_{\lab}$};}
+  \node at (2,0) {$\cdots$};
+  \draw[leg] (d0)--(d1); \draw[leg] (d1)--(1.65,0); \draw[leg] (2.35,0)--(d3);
+  \node[iso] (J) at (4.4,0) {$J$};
+  \draw[leg] (d3) -- (J.west) node[midway,above,lab] {$S$};
+  \draw[leg,double] (J.east) -- (6.3,0) node[right,lab] {$|\sigma(S)\rangle\!\rangle$};
+  \end{scope}
+\end{tikzpicture}

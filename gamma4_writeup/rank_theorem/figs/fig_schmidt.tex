@@ -1,0 +1,27 @@
+\begin{tikzpicture}[x=9mm]
+  \node[lab,anchor=west] at (-3.4,1.0) {(a) Proposition~\ref{prop:fact}};
+  \node at (-1.9,0) {$(1\otimes\iota)\,\psi_{l,M}\;=\;\varepsilon$};
+  \node[blk,minimum width=27mm] (L) at (1.5,0) {$L^{(l)}_S$};
+  \foreach \i in {0.3,1.0,2.7} \draw[phys] (\i,-0.4) -- (\i,-0.95);
+  \node[lab] at (1.85,-0.75) {$\cdots$}; \node[lab] at (1.5,-1.2) {$x$: orbitals $0,\dots,l-1$};
+  \node[kmat] (K) at (4.6,0) {$K$};
+  \draw[leg] (L.east) -- (K) node[midway,above,lab] {$\sigma$};
+  \node[blk,minimum width=27mm,fill=blue!4] (R) at (7.7,0) {$L^{(l')}_T$};
+  \draw[leg] (K) -- (R.west) node[midway,above,lab] {$\tau$};
+  \foreach \i in {6.5,7.2,8.9} \draw[phys] (\i,-0.4) -- (\i,-0.95);
+  \node[lab] at (8.05,-0.75) {$\cdots$}; \node[lab] at (7.7,-1.2) {$\iota y$: mirrored orbitals};
+  \begin{scope}[yshift=-2.5cm]
+  \node[lab,anchor=west] at (-3.4,0.8) {(b) Propositions~\ref{prop:K} and~\ref{prop:cft}};
+  \node[kmat] (KK) at (-1.6,0) {$K$};
+  \draw[leg] (KK) -- ++(-0.9,0) node[left,lab] {$\sigma$};
+  \draw[leg] (KK) -- ++(0.9,0) node[right,lab] {$\tau$};
+  \node at (0.3,0) {$=$};
+  \draw[leg] (1.05,0) node[left,lab] {$\sigma$} -- (3.4,0);
+  \draw[leg,double] (3.6,0) -- (5.8,0) node[midway,above=2pt,lab] {Fock pairing};
+  \draw[leg] (6.0,0) -- (8.35,0) node[right,lab] {$\tau$};
+  \node[wt,minimum size=6.5mm] (D) at (2.0,0) {\scriptsize $D$};
+  \node[iso] (J1) at (3.4,0) {$J$};
+  \node[iso,shape border rotate=180] (J2) at (6.0,0) {$J$};
+  \node[kmat,fill=gray!10] (W) at (7.4,0) {$\omega$};
+  \end{scope}
+\end{tikzpicture}

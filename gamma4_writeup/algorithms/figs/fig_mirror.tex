@@ -1,0 +1,28 @@
+\begin{tikzpicture}
+  \node[lab] at (-0.6,1.35) {(a) v3};
+  \node[gram] (GL) at (0,0) {$\mathcal G^{L}_{M}$};
+  \node[kmat] (K1) at (1.65,0.6) {$K_M$};
+  \node[kmat] (K2) at (1.65,-0.6) {$K_M$};
+  \node[gram,minimum width=11mm] (GR) at (3.35,0) {$\mathcal G^{R,(N)}_{N-M}$};
+  \draw[leg] (GL.east |- 0,0.6) -- (K1) node[midway,above,lab] {$S$};
+  \draw[leg] (GL.east |- 0,-0.6) -- (K2) node[midway,below,lab] {$S'$};
+  \draw[leg] (K1) -- (GR.west |- 0,0.6) node[midway,above,lab] {$T$};
+  \draw[leg] (K2) -- (GR.west |- 0,-0.6) node[midway,below,lab] {$T'$};
+  \begin{scope}[xshift=6.3cm]
+  \node[lab] at (-0.6,1.35) {(b) v4};
+  \node[gram] (gl) at (0,0) {$\mathcal G^{L}_{M}$};
+  \node[kmat] (k1) at (1.45,0.6) {$K_M$};
+  \node[kmat] (k2) at (1.45,-0.6) {$K_M$};
+  \node[site] (t1) at (2.65,0.6) {$\widehat T$};
+  \node[site] (t2) at (2.65,-0.6) {$\widehat T$};
+  \node[wt] (w) at (2.65,0) {};
+  \node[gram,minimum width=11mm] (gr) at (4.3,0) {$\mathcal G^{R,(N-1)}$};
+  \draw[leg] (gl.east |- 0,0.6) -- (k1); \draw[leg] (gl.east |- 0,-0.6) -- (k2);
+  \draw[leg] (k1) -- (t1); \draw[leg] (k2) -- (t2);
+  \draw[leg] (t1) -- (gr.west |- 0,0.6); \draw[leg] (t2) -- (gr.west |- 0,-0.6);
+  \draw[phys] (t1) -- (w) -- (t2);
+  \node[draw,dashed,rounded corners,fit=(k1)(t1),inner sep=2pt,label={[lab]above:$Q=K_M\widehat T$}] {};
+  \node[draw,dashed,rounded corners,fit=(k2)(t2),inner sep=2pt] {};
+  \node[lab] at (2.65,-1.35) {weight $w_{N-1}(n)$};
+  \end{scope}
+\end{tikzpicture}

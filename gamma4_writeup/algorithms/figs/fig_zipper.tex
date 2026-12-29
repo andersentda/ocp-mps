@@ -1,0 +1,17 @@
+\begin{tikzpicture}
+  \node[gram] (G1) at (0,0) {$\mathcal G^{(l+1)}_{M}$};
+  \draw[leg] (G1.east |- 0,0.6) -- ++(0.55,0) node[right,lab] {$S$};
+  \draw[leg] (G1.east |- 0,-0.6) -- ++(0.55,0) node[right,lab] {$S'$};
+  \node at (1.8,0) {$=\ \displaystyle\sum_{n\ge0}$};
+  \node[gram] (G0) at (3.4,0) {$\mathcal G^{(l)}_{M-n}$};
+  \node[site] (T1) at (5.1,0.75) {$\widehat T$};
+  \node[site] (T2) at (5.1,-0.75) {$\widehat T$};
+  \draw[leg] (G0.east |- 0,0.75) -- (T1);
+  \draw[leg] (G0.east |- 0,-0.75) -- (T2);
+  \draw[leg] (T1) -- ++(0.8,0) node[right,lab] {$S$};
+  \draw[leg] (T2) -- ++(0.8,0) node[right,lab] {$S'$};
+  \node[wt] (w) at (5.1,0) {};
+  \draw[phys] (T1) -- (w);
+  \draw[phys] (w) -- (T2);
+  \node[lab,right] at (5.38,0) {$w_l(n)$ on the shared leg $n$};
+\end{tikzpicture}

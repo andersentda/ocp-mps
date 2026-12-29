@@ -1,0 +1,1086 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,longtable,seqsplit}
+\usepackage{pgfplots}
+\input{figs/tnstyle.tex}
+\pgfplotsset{compat=1.17}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\usepackage[section]{placeins}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\BB}{\mathcal{B}}
+\newcommand{\ip}[2]{\langle #1,#2\rangle_{(2)}}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\nnz}{nnz}
+
+\title{Exact computation of the $\Gamma=4$ two-dimensional one-component plasma partition function for $N\le 20$:\\ algorithms, verification and scaling}
+\author{Technical supplement (draft for T.~D.~Andersen)}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This supplement documents the algorithms, numerical safeguards and checks used to compute the
+$\Gamma=4$ disk partition function of the two-dimensional one-component plasma exactly, as an integer,
+for $N=12,\dots,20$. The values for $N=15$--$20$ go beyond the largest $N$ previously treated in the literature ($N=14$)~\cite{TF2012}.
+\begin{itemize}
+\item \textbf{The algorithm.} The method is an exact orbital matrix-product contraction carried out modulo many primes.
+\item \textbf{Its key structural input.} The input is the explicit Schmidt decomposition proved in the companion note~\cite{rankpaper}. It lets every matrix in the computation have the size of the true Schmidt rank.
+\item \textbf{What is reported.} We describe each version of the code, give the overflow and reconstruction bounds that make the arithmetic exact, list every check applied to the results, and report measured time and memory as functions of $N$.
+\end{itemize}
+\end{abstract}
+
+\tableofcontents
+
+%=====================================================================
+\section{The quantity computed}
+
+\paragraph{Definition.} Throughout,
+\begin{equation}\label{eq:GN}
+  G_N \;=\; \frac{1}{\pi^N}\int_{\mathbb{C}^N}\prod_{i<j}|z_i-z_j|^4\,\prod_{i=1}^N e^{-|z_i|^2}\,d^2z_i .
+\end{equation}
+Write $\Delta(z)^2=\prod_{i<j}(z_i-z_j)^2=\sum_\lambda c_\lambda m_\lambda(z)$ in monomial symmetric functions. Here $\lambda$ runs over multisets of $N$ exponents in $\{0,\dots,2N-2\}$, and $c_\lambda$ is the coefficient of any monomial $z^\lambda$. The monomials are orthogonal for the Gaussian weight, with $\pi^{-1}\int z^a\bar z^b e^{-|z|^2}d^2z=a!\,\delta_{ab}$. This gives
+\begin{equation}\label{eq:Gsum}
+  G_N \;=\; \sum_\lambda \frac{N!}{\prod_v m_v(\lambda)!}\,c_\lambda^2\,\prod_{i=1}^N\lambda_i!
+  \;=\; N!\sum_{n}\prod_{v=0}^{2N-2} w_v(n_v)\;c_n^2,\qquad w_v(n)=\frac{(v!)^n}{n!}.
+\end{equation}
+The second sum is over occupation vectors $n=(n_v)$ with $\sum_v n_v=N$; $m_v(\lambda)=n_v$ is the multiplicity of $v$. This is the monomial expansion used by T\'ellez and Forrester~\cite[eqs.~(2.4)--(2.7)]{TF1999}.
+
+\paragraph{Relation to the published free energy.} T\'ellez and Forrester give the soft-disk partition function at $\Gamma=4$~\cite[eq.~(2.26)]{TF1999}. With their normalisation $Z=\frac1{N!}\int e^{-\beta U}$~\cite[§2.3]{TF1999}, it reads
+\begin{equation}\label{eq:TF}
+  \beta F^{\rm soft}_{N,4}=-\log Z^{\rm soft}_{N,4},\qquad
+  Z^{\rm soft}_{N,4}=e^{3N^2/2}(2N)^{-N^2}\pi^N\,\frac{G_N}{N!}.
+\end{equation}
+\S\ref{sec:checks} uses \eqref{eq:TF} to compare our integers with their tabulated values.
+
+\paragraph{The $\Gamma=2$ case.} The analogous integral with $|z_i-z_j|^2$ equals $N!\prod_{k=0}^{N-1}k!$. This is the classical determinantal result~\cite{Ginibre1965,Jancovici1981}. Note that $\prod_{k=0}^{N-1}k!=\prod_{k=1}^{N-1}k^{N-k}$.
+
+%=====================================================================
+\section{Two elementary facts used by every version}
+
+\begin{lemma}[Divisibility]\label{lem:div}
+$N!\,\big(\prod_{k=1}^{N-1}k!\big)^2$ divides $G_N$. In particular $G_N(\Gamma{=}2)=N!\prod_{k<N}k!$ divides $G_N(\Gamma{=}4)$, and so does $G_N(\Gamma{=}2)^2/N!$.
+\end{lemma}
+\begin{proof}
+Write $c_\lambda=\sum_{(\pi,\rho)}\operatorname{sgn}\pi\,\operatorname{sgn}\rho$, the sum over pairs of permutations of $\{0,\dots,N-1\}$ with $\pi(i)+\rho(i)=\lambda_i$ for all $i$. This is the coefficient of $z^\lambda$ in $\det(z_j^{i})^2$.
+
+\emph{The factor $N!$.} Let $H\cong\prod_v S_{m_v}$ be the group of position permutations $\tau$ that fix $\lambda$. It acts freely on these pairs by $(\pi,\rho)\mapsto(\pi\tau,\rho\tau)$ and preserves $\operatorname{sgn}\pi\operatorname{sgn}\rho$. Hence $|H|=\prod_v m_v!$ divides $c_\lambda$, and $\frac{N!}{\prod m_v!}c_\lambda^2=N!\cdot\frac{c_\lambda}{|H|}\cdot c_\lambda$.
+
+\emph{The factor $(\prod k!)^2$.} If $c_\lambda\neq0$, some pair $(\pi,\rho)$ has $\lambda_i=\pi(i)+\rho(i)$ for all $i$. Then $\lambda_i!=\pi(i)!\,\rho(i)!\binom{\pi(i)+\rho(i)}{\pi(i)}$, and since $\pi$ and $\rho$ are bijections onto $\{0,\dots,N-1\}$,
+\[\prod_i\lambda_i!=\Big(\prod_{k<N}k!\Big)^2\prod_i\binom{\pi(i)+\rho(i)}{\pi(i)}.\]
+
+\emph{Conclusion.} Every term of \eqref{eq:Gsum} is $N!$ times an integer multiple of $\prod_i\lambda_i!$, hence divisible by $N!(\prod_k k!)^2$.
+\end{proof}
+
+The same argument proves a general statement. For $m\ge1$ and an integer charge $s\ge0$ at the origin, let $\Delta^m=\sum_a c^{(m)}_a z^a$ and
+\[G^{(m)}_N(s)=\sum_a\big(c^{(m)}_a\big)^2\prod_{i=1}^N(a_i+s)!=\pi^{-N}\!\int\prod_{i<j}|z_i-z_j|^{2m}\prod_i|z_i|^{2s}e^{-|z_i|^2}\,d^2z_i,\]
+so that $G_N=G^{(2)}_N(0)$ and $G^{(1)}_N(s)=N!\prod_{k<N}(k+s)!$ (the $\Gamma=2$ case).
+\begin{proposition}\label{prop:div}
+The integer \[N!\,\prod_{k<N}(k+s)!\,\Big(\prod_{k<N}k!\Big)^{m-1}\] divides $G^{(m)}_N(s)$. Equivalently, $G^{(1)}_N(s)\,(\prod_{k<N}k!)^{m-1}$ divides $G^{(m)}_N(s)$.
+\end{proposition}
+\begin{proof}
+Expanding $\Delta^m=\big(\sum_\pi\operatorname{sgn}\pi\,z^\pi\big)^m$, with $z^\pi=\prod_i z_i^{\pi(i)}$, gives $c^{(m)}_a=\sum\prod_k\operatorname{sgn}\pi_k$ over $m$-tuples of permutations with $\sum_k\pi_k=a$.
+\emph{Factorials.} For such a tuple, $(a_i+s)!=(\pi_1(i)+s)!\,\pi_2(i)!\cdots\pi_m(i)!$ times a multinomial coefficient. Taking the product over $i$ gives the factor $\prod_k(k+s)!\,(\prod_k k!)^{m-1}$.
+\emph{The factor $N!$.} The stabiliser $H$ of $a$ acts freely on the tuples by $\pi_k\mapsto\pi_k\tau$ and multiplies the sign by $(\operatorname{sgn}\tau)^m$. For even $m$ this gives $|H|\mid c^{(m)}_a$, as in Lemma~\ref{lem:div}. For odd $m$, $c^{(m)}_a=0$ unless $H$ is trivial. In both cases grouping the $a$ into orbits of size $N!/|H|$ gives $N!$ times an integer combination of the $\prod_i(a_i+s)!$.
+\end{proof}
+Numerically (scripts in \texttt{scripts/patterns/}), the proposition holds with room to spare: for $m=2$, $N\le11$ and every integer $s\ge0$, $Q_N(s)=G^{(2)}_N(s)/G^{(1)}_N(s)$ is divisible by $\prod_{k<N}k!$ times a further factor $g_N=1,1,2,2,2,4,24,72,72,144$ ($N=2,\dots,11$), the gcd of $Q_N$'s coefficients in the binomial basis $\binom{s}{j}$. We have no explanation of $g_N$. We checked the proposition directly for $\Gamma=2,4,6,8$ at small $N$ and $s\in\{0,1,3\}$.
+
+\begin{lemma}[A priori bound]\label{lem:bound}
+\(\displaystyle G_N\le\big((2N-2)!\big)^N\,\frac{(2N)!}{2^N}.\)
+\end{lemma}
+\begin{proof}
+\emph{Step 1.} Since $\lambda_i\le 2N-2$, \eqref{eq:Gsum} gives $G_N\le((2N-2)!)^N\sum_\lambda\frac{N!}{\prod m_v!}c_\lambda^2$.
+
+\emph{Step 2.} The last sum is the constant term of $\Delta(x)^2\Delta(x^{-1})^2=\prod_{i\ne j}(1-x_i/x_j)^2$.
+
+\emph{Step 3.} By Dyson's constant-term identity with all exponents equal to $2$, that constant term is $(2N)!/(2!)^N$. The identity was conjectured in~\cite[p.~152, Conjecture~C]{Dyson1962}, proved by Gunson and by Wilson~\cite{Gunson1962,Wilson1962}, and given a short proof by Good~\cite{Good1970}.
+\end{proof}
+
+The identity in Step 3, $\sum_\lambda\frac{N!}{\prod m_v!}c_\lambda^2=(2N)!/2^N$, was also used as a checksum on the directly computed coefficients (\S\ref{sec:checks}).
+
+Lemma~\ref{lem:bound} is loose by a factor of about $2^{N^2\log_2N}$, because no exponent vector can have all its entries near $2N-2$. Using the structure $\lambda=\pi+\rho$ from Lemma~\ref{lem:div} gives a bound within 30 bits of the truth for $N\le20$ (Table~\ref{tab:primes}).
+\begin{lemma}[Tight bound]\label{lem:tight}
+\(\displaystyle G_N\le\prod_{k<N}(2k)!\cdot\frac{(2N)!}{2^N}\), and hence
+\(\displaystyle R_N=\frac{G_N}{N!\,(\prod_{k<N}k!)^2}\le(2N-1)!!\prod_{k<N}\binom{2k}{k}.\)
+\end{lemma}
+\begin{proof}
+Let $\varphi(x)=\log x!$, which is convex on the integers. If $c_\lambda\neq0$, then $\lambda=\pi+\rho$ for permutations $\pi,\rho$ of $\{0,\dots,N-1\}$. Suppose positions $i,j$ are discordant: $\pi(i)<\pi(j)$ but $\rho(i)>\rho(j)$. With $a=\pi(i)$, $A=\pi(j)$, $b=\rho(j)$, $B=\rho(i)$, convexity gives $\varphi(a+B)+\varphi(A+b)\le\varphi(a+b)+\varphi(A+B)$. So exchanging $\rho(i)$ and $\rho(j)$ does not decrease $\sum_i\varphi(\pi(i)+\rho(i))$, and it removes a discordant pair. Repeating this ends at $\rho=\pi$, where the sum is $\sum_{k<N}\varphi(2k)$. Hence $\prod_i\lambda_i!\le\prod_{k<N}(2k)!$ for every term of~\eqref{eq:Gsum}, and Steps 2--3 of Lemma~\ref{lem:bound} bound the remaining sum by $(2N)!/2^N$. Dividing by $N!(\prod k!)^2$ and using $(2k)!=(k!)^2\binom{2k}{k}$ and $(2N)!/(2^NN!)=(2N-1)!!$ gives the second form.
+\end{proof}
+
+%=====================================================================
+\section{Orbital matrix-product formulation}\label{sec:mps}
+
+\paragraph{The left basis.} Order the orbitals $0,1,\dots,2N-2$ and cut after the first $l$. For $S=\{s_1<\dots<s_M\}\subseteq[0,l)$, let
+\[
+  L^{(l)}_S=P_l\big(a_{\delta_M}a_S\big),
+\]
+the left basis of~\cite{rankpaper}. Here:
+\begin{itemize}
+\item $a_S=\det(x_j^{s_i})$ is an alternant;
+\item $\delta_M=\{0,\dots,M-1\}$;
+\item $P_l$ keeps monomials with all exponents $<l$.
+\end{itemize}
+The Schur polynomial is $s_\lambda=a_{\lambda+\delta}/a_\delta$~\cite[Ch.~I, eq.~(3.1), p.~40]{Macdonald}. We write $\sigma(S)$ for the partition with $S=\sigma(S)+\delta_M$.
+
+\paragraph{Graphical notation.} The figures use the standard tensor-network diagrams. This is Penrose's graphical notation~\cite[pp.~221--244]{Penrose1971} in the form used for matrix-product states~\cite[§4.1, Figs.~5--7, pp.~8--10; §5.1 (from p.~14), Fig.~11]{Orus2014}, \cite[§4.1, Fig.~6]{Schollwock2011}:
+\begin{itemize}
+\item a tensor is a shape, and each of its indices is a line (leg);
+\item joining two legs means summing over that index;
+\item vertical legs are physical indices (here the occupation $n_v$ of orbital $v$), and horizontal legs are bond indices.
+\end{itemize}
+Our conventions for the shapes are:
+\begin{itemize}
+\item circles are site tensors ($A_v$, or the transfer tensors $\widehat T$);
+\item rounded rectangles are Gram matrices;
+\item squares are the coupling $K$;
+\item diamonds are the diagonal orbital weights $w_v(n)$;
+\item triangles are isometries.
+\end{itemize}
+Figure~\ref{fig:chain} shows the state.
+
+\begin{figure}[htbp]
+\centering
+\input{figs/fig_chain.tex}
+\caption{$\Delta^2=\psi_N$ as an exact orbital MPS on the $2N-1$ orbitals $v=0,\dots,2N-2$. The physical leg $n_v$ is the occupation of orbital $v$. The bond at cut $l$ carries the left particle number $M$ (a $U(1)$ charge) and, within sector $M$, the Schmidt index $S\subseteq[0,l)$, $|S|=M$. Its dimension is $\sum_M\binom lM=2^{\min(l,2N-1-l)}$ (rank theorem~\cite{rankpaper}), so it is largest, $2^{N-1}$, at the middle cuts $l=N-1,N$. Compare the open-boundary MPS of~\cite[§5.1, Fig.~11]{Orus2014}.}\label{fig:chain}
+\end{figure}
+
+\paragraph{Gram matrices.} The weighted inner product of two symmetric polynomials in $M$ variables is
+\[
+\langle f,g\rangle=\sum_{n}\prod_v w_v(n_v)\,[m_n]f\,[m_n]g,
+\]
+where $[m_n]f$ is the coefficient of the monomial symmetric function $m_n$. The left Gram matrix at cut $l$ in sector $M$ is
+\[
+  \mathcal G^{(l)}_M[S,S']=\langle L^{(l)}_S,L^{(l)}_{S'}\rangle .
+\]
+By \eqref{eq:Gsum}, $G_N/N!=\mathcal G^{(2N-1)}_N[\delta_N,\delta_N]$, because $L^{(2N-1)}_{\delta_N}=a_{\delta_N}^2=\Delta^2$.
+
+\paragraph{Transfer tensors.} Moving the cut from $l$ to $l+1$ splits the occupations by $n$, the number of particles in orbital $l$:
+\begin{equation}\label{eq:recursion}
+  \mathcal G^{(l+1)}_M=\sum_{n\ge 0} w_l(n)\;\widehat T^{(l)}_{M,n}\;\mathcal G^{(l)}_{M-n}\;\big(\widehat T^{(l)}_{M,n}\big)^{\!\mathsf T},
+\end{equation}
+where $\widehat T^{(l)}_{M,n}[S,S']$ is defined by
+\[
+  \Big[\textstyle\prod_{j>M-n}x_j^{\,l}\Big]\;L^{(l+1)}_S\Big|_{\text{other exponents}<l}=\sum_{S'}\widehat T^{(l)}_{M,n}[S,S']\,L^{(l)}_{S'}.
+\]
+Figure~\ref{fig:zipper} draws~\eqref{eq:recursion}. It is the left-to-right ``zipper'' contraction of an overlap~\cite[§4.2, Fig.~21 and Eq.~(98)]{Schollwock2011}, \cite[§5.1.1, Fig.~17]{Orus2014}, with the orbital weight $w_l(n)$ inserted on the physical leg. Here the bra and the ket are the same state.
+
+\begin{figure}[htbp]
+\centering
+\input{figs/fig_zipper.tex}
+\caption{The Gram recursion~\eqref{eq:recursion}. Adding orbital $l$ attaches one transfer tensor $\widehat T^{(l)}_{M,n}$ to each leg of $\mathcal G^{(l)}_{M-n}$. The two physical legs (occupation $n$) are joined through the diagonal weight $w_l(n)=(l!)^n/n!$. This is the weighted form of Schollw\"ock's recursion $C^{[\ell]}=\sum_{\sigma_\ell}\tilde M^{\sigma_\ell\dagger}C^{[\ell-1]}M^{\sigma_\ell}$~\cite[Eq.~(98)]{Schollwock2011}. The code computes it in row blocks (v4).}\label{fig:zipper}
+\end{figure}
+
+\paragraph{Computing $\widehat T$.} The code (\texttt{exact\_mps.trans}) computes $\widehat T$ in closed form in three steps:
+\begin{enumerate}
+\item \emph{Laplace expansion.} Expand both alternants $a_S$ and $a_{\delta_M}$ along the last $n$ variables (the generalised Laplace expansion~\cite[§5, p.~775]{BrualdiSchneider}). Requiring every one of those variables to carry exponent $l$ pairs a subset $X\subseteq S$ ($|X|=n$) with $Y=l-X\subseteq\delta_M$. This gives a factor $n!(-1)^{n(n-1)/2}$ and the sign $(-1)^{\sum_{i\in I}(i+1)+\sum_{y\in Y}(y+1)}$, where $I$ indexes $X$ in $S$.
+\item \emph{Re-expansion.} Re-expand the remaining product, using Littlewood--Richardson coefficients:
+\[a_{S\setminus X}\,a_{\delta_M\setminus Y}=a_{\delta_{M-n}}\sum_\nu c^{\nu}_{\sigma(S\setminus X),\,\sigma(\delta_M\setminus Y)}\,a_{\nu+\delta_{M-n}}.\] Their definition and properties are in~\cite[Ch.~I, eqs.~(5.1)--(5.3), p.~70]{Macdonald}; the combinatorial rule is~\cite[Ch.~I, eq.~(9.2), p.~143]{Macdonald}.
+\item \emph{Truncation.} Keep only $\nu$ with $\nu_1\le l-(M-n)$. Terms with $\nu+\delta\not\subseteq[0,l)$ vanish under $P_l$ (truncation lemma of~\cite{rankpaper}).
+\end{enumerate}
+The code stores $T=\widehat T/n!$ (an exact division). It uses $w_l(n)\widehat T\otimes\widehat T=(l!)^n\,n!\;T\otimes T$, so all arithmetic is in integers.
+
+\paragraph{Implementation note (v4.1).} Since version~4.1 the truncation is applied inside the Littlewood--Richardson product. The call is \texttt{lrcalc.mult(}$\rho,\gamma$\texttt{, rows=}$M-n$\texttt{, cols=}$l-M+n$\texttt{)} of the Littlewood--Richardson Calculator~\cite{lrcalc}, so terms that would be discarded are never generated. At $N=15$ this reduced the setup time from 260\,s to 27\,s and the peak memory per worker from 1.53\,GB to 0.09\,GB. The resulting transfer matrices are byte-identical (\S\ref{sec:checks}).
+
+\paragraph{Size of the bases.} By the rank theorem~\cite{rankpaper}:
+\begin{itemize}
+\item for $l\le N-1$, the $L^{(l)}_S$ are linearly independent and exactly span the left Schmidt space;
+\item the sector-$M$ rank is $\binom lM$;
+\item the total rank is $2^{\min(l,2N-1-l)}$, so the Schmidt rank at the middle cut is $2^{N-1}$.
+\end{itemize}
+In the language of matrix-product states~\cite[§4.2]{Schollwock2011}, \eqref{eq:recursion} is the left-environment update of an exact MPS whose bond dimension at cut $l$ is $\sum_M\binom{l}{M}=2^l$.
+
+%=====================================================================
+\section{Versions of the contraction}\label{sec:versions}
+
+\subsection{Classic: top-down environment (v1, v2)}
+
+\paragraph{Method.} The left Gram matrices \eqref{eq:recursion} are built up to the middle cut $m=N$. A right environment $\mathcal E^{(l)}_M$ is built from the full state at $l=2N-1$ downward, expressed in the left basis at cut $l$. The result is $G_N/N!=\sum_M\langle \mathcal G^{(N)}_M,\mathcal E^{(N)}_M\rangle_F$.
+
+\paragraph{The drawback.} For $l\ge N$ the left basis at cut $l$ is a spanning set much larger than the Schmidt rank (Table~\ref{tab:struct}, Figure~\ref{fig:struct}). At $N=16$ the environment's peak basis had 128{,}932 elements, against a Schmidt rank of $2^{14}=16{,}384$ at that cut. Its dense sector matrices set the memory per prime: about 70\,GB per worker at $N=16$, extrapolated from the measured $N\le15$ runs.
+
+\paragraph{Versions.}
+\begin{itemize}
+\item \emph{v1} used dense modular matrices (FLINT \texttt{nmod\_mat}~\cite{flint}).
+\item \emph{v2} uses CSR sparse transfer matrices~\cite[§3.4]{Saad} (density about 0.8\% at $N=13$), sparse--dense products in NumPy/SciPy~\cite{numpy,scipy} with 31-bit primes, a parallel disk-checkpointed setup, and per-prime processes.
+\end{itemize}
+
+\subsection{Mirrored sweeps joined by the closed-form coupling (v3)}
+
+\paragraph{Mirror symmetry.} Mirroring $y\mapsto y^{2N-2}\,f(1/y)$ maps the right part of the state at cut $l$ to the left-type basis $L^{(l')}_T$ with $l'=2N-1-l$. Orbital $v$ is then weighted as orbital $2N-2-v$.
+
+\paragraph{The coupling matrix.} The coupling between the two bases is given in closed form by~\cite[Prop.~8 and Prop.~10]{rankpaper}:
+\begin{equation}\label{eq:K}
+  K_M[S,T]=(-1)^{|\sigma(S)|}\,\ip{s_{\sigma(S)}}{s_{\sigma(T)'}}=(-1)^{|\sigma(S)|}\sum_{\alpha,\beta}c^{\sigma(S)}_{\alpha\beta}\,c^{\sigma(T)'}_{\alpha\beta},
+\end{equation}
+where $S\subseteq[0,N-1)$, $|S|=M$, $T\subseteq[0,N)$, $|T|=N-M$, and $\sigma'$ is the conjugate partition.
+
+\paragraph{The algorithm.} Using~\eqref{eq:K}:
+\begin{enumerate}
+\item Run \eqref{eq:recursion} from the left up to cut $N-1$, giving $\mathcal G^L$.
+\item Run the same recursion, with the same transfer matrices and mirrored weights $w_{2N-2-l}$, up to mirrored cut $N$, giving $\mathcal G^R$.
+\item Contract:
+\begin{equation}\label{eq:contract}
+  \frac{G_N}{N!}=\sum_{M=0}^{N-1}\big\langle K_M\,\mathcal G^R_{N-M}\,K_M^{\mathsf T},\;\mathcal G^L_M\big\rangle_F .
+\end{equation}
+\end{enumerate}
+The global sign in the factorisation of~\cite{rankpaper} enters squared. Figure~\ref{fig:mirror}(a) draws~\eqref{eq:contract}; panel~(b) shows the v4 form of the same network. Appendix~\ref{app:example} carries out every step for $N=3$.
+
+\begin{figure}[htbp]
+\centering
+\input{figs/fig_mirror.tex}
+\caption{The contraction of the mirrored method, one sector $M$ at a time; summing over $M$ gives $G_N/N!$.
+(a)~v3, Eq.~\eqref{eq:contract}: the left Gram matrix at cut $N-1$ and the mirrored Gram matrix at mirrored cut $N$, joined by $K_M$ on each leg.
+(b)~v4: the last mirrored step is not formed as a Gram matrix. Its transfer tensor is merged with $K_M$ into $Q=K_M\widehat T$ (dashed boxes), and the mirrored Gram matrix is taken at cut $N-1$. No matrix of size $\binom{N}{\lfloor N/2\rfloor}$ is ever built.}\label{fig:mirror}
+\end{figure}
+
+\paragraph{Why this saves memory.} Every matrix now has the size of the true Schmidt rank. The largest dense sector is $\binom{N}{\lfloor N/2\rfloor}$, against the classic environment's spanning set.
+
+\paragraph{Computing $K$ (\texttt{kmat.py}).} $K$ is block-diagonal in $d=|\sigma|=|\sigma(T)|$. For each block, the code:
+\begin{enumerate}
+\item computes the coproducts
+\[s_\sigma(x,y)=\sum_{\alpha,\beta} c^\sigma_{\alpha\beta}s_\alpha(x)s_\beta(y)\]
+~\cite[Ch.~I, eq.~(5.9), p.~72]{Macdonald} with \texttt{lrcalc.coprod};
+\item encodes each unordered pair $\{\alpha,\beta\}$ as two bitmasks, with weight 2 when $\alpha\ne\beta$;
+\item forms $K_d=X\,\mathrm{diag}(\text{mult})\,Y^{\mathsf T}$ as a sparse integer product.
+\end{enumerate}
+Two facts keep the key set small: $c^\sigma_{\alpha\beta}\neq0$ forces $\alpha,\beta\subseteq\sigma$~\cite[Ch.~I, eq.~(5.7), p.~71]{Macdonald}, so only keys inside $\sigma$'s box are needed; and the conjugation identity $c^{\nu'}_{\alpha'\beta'}=c^\nu_{\alpha\beta}$ follows from~\cite[Ch.~I, eqs.~(3.8), p.~42; (4.10), p.~64; (5.6), p.~71]{Macdonald}. $K$ is sparse: 3.2\% of the dense size at $N=15$ (Table~\ref{tab:K}).
+
+\subsection{Low memory (v4) and the setup fix (v4.1)}
+
+\paragraph{Folding the last mirrored step into the contraction.} Write $\mathcal G^R_{N-M}$ at cut $N$ by one application of \eqref{eq:recursion} from cut $N-1$. Mirrored orbital $N-1$ is physical orbital $N-1$, so its weight is $w_{N-1}$. Then \eqref{eq:contract} becomes
+\begin{equation}\label{eq:fold}
+  \frac{G_N}{N!}=\sum_{M}\sum_{n}((N-1)!)^n\,n!\;\big\langle Q_{M,n}\,\mathcal G^{R,(N-1)}_{N-M-n}\,Q_{M,n}^{\mathsf T},\;\mathcal G^L_M\big\rangle_F,
+  \qquad Q_{M,n}=K_M\,T^{(N-1)}_{N-M,n}.
+\end{equation}
+No matrix of size $\binom{N}{\lfloor N/2\rfloor}^2$ is ever formed. The largest dense sector is $\binom{N-1}{\lfloor(N-1)/2\rfloor}$.
+
+\paragraph{Other memory measures.}
+\begin{itemize}
+\item \emph{Row blocks.} Every product $T\mathcal G T^{\mathsf T}$ is evaluated in row blocks (option \texttt{--block-mb}), so no full-size temporary is formed. This uses the symmetry of $\mathcal G$.
+\item \emph{Scratch files.} With \texttt{--scratch}, each prime's Gram sectors are memory-mapped files on fast disk.
+\item \emph{Chunked $K$.} $K$ is built in column chunks.
+\end{itemize}
+
+\paragraph{Setup fix.} Version 4.1 adds the box-restricted Littlewood--Richardson products described in \S\ref{sec:mps}. Without it, the first $N=18$ attempt exhausted 500\,GB in the setup phase, at cut 17.
+
+\subsection{Checkpoints and threads (v4.2)}
+\begin{itemize}
+\item \emph{Checkpoints.} With scratch files, every completed cut of both sweeps and every completed contraction term is checkpointed. A killed prime resumes from its last checkpoint, and $K$ is saved block by block.
+\item \emph{Threads.} Row blocks are processed by a thread pool inside each prime (\texttt{--threads}). SciPy and NumPy release the global interpreter lock during the sparse--dense products, so the threads run in parallel.
+\item \emph{Tests.} Both were tested by killing complete runs with \texttt{SIGKILL} during the sweeps and during the contraction, then restarting.
+\end{itemize}
+
+\subsection{Degree blocking (v5)}
+\begin{lemma}\label{lem:grade}
+Each $L^{(l)}_S$ is homogeneous of degree $|\delta_M|+\sum S$. Consequently:
+\begin{enumerate}
+\item Each Gram sector $\mathcal G^{(l)}_M$ is block-diagonal with respect to the key $\sum S$.
+\item Each $\widehat T^{(l)}_{M,n}$ maps one block of keys to one block of keys.
+\item $K_M[S,T]\ne0$ only if $|\sigma(S)|=|\sigma(T)|$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+$a_{\delta_M}a_S$ is homogeneous of that degree, and the truncation $P_l$ keeps homogeneity. The weights in~\eqref{eq:Gsum} are diagonal in monomials, so polynomials of different degree are orthogonal; this gives (1). Extracting occupation $n$ of orbital $l$ from $L^{(l+1)}_{S'}$ lowers the degree by exactly $nl$; the result is expanded in the homogeneous, linearly independent $L^{(l)}_S$, so only terms of the matching degree occur. This gives (2). Statement (3) holds because $\ip{s_\sigma}{s_\tau}=0$ unless $|\sigma|=|\tau|$.
+\end{proof}
+Version 5 stores only the diagonal blocks, and evaluates every product of~\eqref{eq:recursion} and~\eqref{eq:fold} block by block, with the same modular arithmetic inside each block. A run-time check stops the computation if a transfer matrix ever couples one column block to two row blocks.
+\begin{itemize}
+\item The block sizes are the coefficients of the Gaussian binomial $\binom{l}{M}_q$, since $\sum S$ determines the block. At cut $N-1$ the largest block is 910 at $N=18$, 1{,}667 at $N=19$ and 2{,}934 at $N=20$, against a largest sector of $\binom{N-1}{\lfloor(N-1)/2\rfloor}$ (Table~\ref{tab:struct}).
+\item Gram storage per prime at $N=19$ falls from 164\,GB to 4.1\,GB.
+\item Time per prime falls by $2.7\times$, $8\times$ and $19\times$ at $N=13,14,15$ (Table~\ref{tab:perf}).
+\end{itemize}
+
+\subsection{A faster coupling matrix (v6)}
+Once v5 made the primes cheap, building $K$ became the bottleneck. Most of the old builder's time went to Python bookkeeping (bitmask encoding and per-term loops) rather than arithmetic. It also recomputed a partition's coproduct in every sector in which that partition occurs. The new builder (\texttt{kmat.py}, \texttt{kcoprod.c}) makes four changes:
+\begin{enumerate}
+\item \emph{Once per degree.} Each distinct partition's coproduct is computed once per degree $d$, for all sectors together. The key encoding does not depend on the sector: $\{\alpha,\beta\}\mapsto$ two bitmasks of $\alpha_i+\ell(\alpha)-1-i$. This is injective, and fits in 64 bits for $N\le31$.
+\item \emph{Conjugation.} A pair of conjugate partitions shares one coproduct computation, because $c^{\nu'}_{\alpha'\beta'}=c^{\nu}_{\alpha\beta}$ (\S\ref{sec:versions}).
+\item \emph{C encoder.} A small C driver calls \texttt{schur\_coprod} in \texttt{liblrcalc}~\cite{lrcalc} and writes the keys directly into arrays, with no Python objects per term. At load time it is tested against \texttt{lrcalc}'s Python output; if that test fails, the builder falls back to pure Python.
+\item \emph{Out-of-memory product.} $X\,\mathrm{diag}(\text{mult})\,Y^{\mathsf T}$ is formed from per-partition files, in key-range buckets. This caps memory per worker independently of $N$.
+\end{enumerate}
+The builder writes the same per-block files as before, so an interrupted build of either kind resumes. On Machine~A it is $4.9\times$, $6.0\times$ and $5.1\times$ faster at $N=13,14,15$, and its $K$ is identical entry by entry to the old builder's for $N=5,8,11$--$15$ (Table~\ref{tab:K}).
+
+\subsection{Shared \texorpdfstring{$K$}{K} and blockwise contraction (v6.1)}
+The first $N=19$ prime phase under v6 ran out of memory. Each worker loaded its own copy of $K_M$ (the largest is 1.2\,GB in CSR form at $N=19$), and then made several temporaries of the same size: the digit split, $Q=K_M\widehat T$, and its parts. That came to an estimated 15--20\,GB per worker. Version 6.1 fixes this in two ways:
+\begin{itemize}
+\item $K_M$ is written once as plain memory-mapped CSR arrays, shared by all workers through the page cache.
+\item The contraction~\eqref{eq:fold} runs one left degree block at a time. Only that block's rows of $K_M$ are copied, and $Q$ is formed per block.
+\end{itemize}
+The checkpoint format is unchanged. The peak memory of one prime at $N=15$ falls from 164\,MB to 90\,MB.
+
+\subsection{The coupling matrix at \texorpdfstring{$N=20$}{N=20} (v6.2--v6.4)}\label{sec:k20}
+At $N=20$ the build of $K$ has 91 degrees with $3.46\times10^{12}$ coproduct terms in all, and the largest union degree block is $8{,}610\times16{,}036$ (1.1\,GB dense). The run exposed five limits, fixed in turn:
+\begin{enumerate}
+\item \emph{Results in flight (v6.2, v6.3).} Each bucket of phase~B returns a dense block of the union size. v6.2 capped the blocks in flight at 48\,GB, which left about 40 of 64 workers idle. v6.3 deals the buckets round-robin into one group per worker and sums each group inside the worker, so one block per group returns.
+\item \emph{Phase-B memory (v6.3.1).} Running a group on every worker ran out of memory: a bucket's working arrays need about 70 bytes per loaded term (measured), about 4.7\,GB for the $2^{26}$-term buckets used here, plus about 3.5 dense blocks. The number of groups is now $\lfloor 0.75\,\mathrm{MemAvailable}/(4.5\cdot\mathrm{dense}+80\,\mathrm B\cdot\mathrm{terms\ per\ bucket})\rfloor$, which gave 33--37 groups with 64 workers and 61--72 with 120. On any failure all workers are now terminated, and each attempt uses its own work folder; workers of an earlier failed run had kept writing into the folder of the restarted degree.
+\item \emph{Scheduling (v6.3.2).} Coproduct times vary by about $5\times$ from mean to maximum (timed at $N=17$). Handing them out in chunks of 8 cost an estimated 4--7\% of phase~A at the end of each degree; they are now handed out one at a time.
+\item \emph{Phase-A memory (v6.3.3).} With 120 workers on 128 physical cores, degree 66 ran with all 120 coproducts at once, but degree 67 ran out of memory. Each worker also kept the freed memory of its largest coproduct so far, because lrcalc's many small allocations stay in the C heap. Workers now call \texttt{malloc\_trim} after every task, and the number of coproducts in flight is set per degree from free memory and the predicted coproduct size.
+\item \emph{Every coproduct computed twice (v6.4).} The C driver of v6 started with a 4{,}096-term buffer and, for a larger coproduct, recomputed it in full at the right size. At $N=20$ every coproduct is larger, so phase~A did all its work twice and built lrcalc's full table both times. The v6.4 driver makes one pass with buffers grown in C. It builds the coproduct one left factor at a time from skew Schur functions,
+\[ \Delta s_\lambda=\sum_{\alpha\subseteq\lambda} s_\alpha\otimes s_{\lambda/\alpha},\qquad s_{\lambda/\alpha}=\sum_\beta c^\lambda_{\alpha\beta}\,s_\beta, \]
+which is~\cite[Ch.~I, eq.~(5.9), p.~72]{Macdonald} read through~\cite[Ch.~I, eqs.~(5.1)--(5.3), p.~70]{Macdonald}. Each skew is computed by \texttt{schur\_skew} in \texttt{liblrcalc}~\cite{lrcalc}. Each unordered pair $\{\alpha,\beta\}$ is kept once: those with $|\alpha|>|\lambda|/2$, and those with $|\alpha|=|\lambda|/2$ and $\mathrm{mask}(\alpha)\le\mathrm{mask}(\beta)$. This is the same set that \texttt{schur\_coprod} returns with \texttt{all=0}, so lrcalc holds only one small skew at a time.
+\end{enumerate}
+Checks for v6.4:
+\begin{itemize}
+\item The split coproduct equals lrcalc's (keys, values and conjugate keys) on 307 random partitions with up to 8 parts of size $\le9$.
+\item $K$ is identical to the original builder's for $N=12$--$15$, both with and without the split.
+\item On Machine~A a 1.4M-term coproduct takes 1.4\,s against 5.4\,s for one lrcalc pass (which v6 made twice). A phase-A task peaks at 68--69 bytes per term, and all of it is returned afterwards.
+\item At $N=20$ on Machine~B, phase~A fell from 63.3\,ns per term (degree 66, v6.3.3) to 13.4\,ns (degree 67, v6.4). Memory measured during each large degree was 60--116 bytes per term, which v6.4 uses to size the next degrees.
+\end{itemize}
+
+\begin{algorithm}[t]
+\caption{Per-prime computation of $G_N \bmod p$ (v4; from v5 on, every product runs block by block as in Lemma~\ref{lem:grade})}\label{alg:prime}
+\KwIn{transfer matrices $T^{(l)}_{M,n}$ ($l<N$); coupling $K_M$; prime $p$}
+$\mathcal G^L\gets$ \textsc{Sweep}($N-1$, weights $w_l$)\;
+$\mathcal G^R\gets$ \textsc{Sweep}($N-1$, weights $w_{2N-2-l}$)\;
+$t\gets0$\;
+\ForEach{matrix $T^{(N-1)}_{k,n}$ with $M=N-k\in[0,N-1]$}{
+  $Q\gets K_M T^{(N-1)}_{k,n}\bmod p$ \tcp*{16-bit digit split of $K$}
+  \ForEach{row block $R$ of $Q$}{
+    $A\gets Q_R\,\mathcal G^R_{k-n}\bmod p$;\quad $C\gets (Q\,A^{\mathsf T})^{\mathsf T}\bmod p$\;
+    $t\gets t+((N-1)!)^n n!\cdot\sum(C\circ\mathcal G^L_M[R,:])\bmod p$\;
+  }
+}
+\Return{$N!\,t\bmod p$}\;
+\BlankLine
+\textsc{Sweep}($u$, $w$): $\mathcal G_0\gets[1]$; for $l<u$: $\mathcal G_M\gets\sum_n w(l,n)\,T\mathcal G_{M-n}T^{\mathsf T}$ in row blocks, $\bmod p$\;
+\end{algorithm}
+
+%=====================================================================
+\section{Relation to CFT matrix-product states}\label{sec:cft}
+
+\paragraph{Prior constructions.} Exact orbital MPS for Laughlin and other model states were constructed by Zaletel and Mong~\cite{ZM} and by Estienne, Papi\'c, Regnault and Bernevig~\cite{EPRB}. The auxiliary space is the Hilbert space of the edge CFT, for Laughlin states a chiral $U(1)$ boson. The construction has four ingredients:
+\begin{itemize}
+\item The state is a CFT correlator~\cite[Eq.~(6), p.~245305-3]{ZM}, \cite[Eq.~(1), p.~1]{EPRB}, with electron operator $\mathcal V(w)={:}e^{i\sqrt q\,\phi(w)}{:}$~\cite[Eq.~(18a), p.~245305-4]{ZM}.
+\item The site matrices are powers of its zero mode $\hat{\mathcal V}_0=\oint\frac{dw}{2\pi i}w^{-1}\mathcal V(w)$, dressed by zero-mode factors:
+\[
+B^m=U(\tfrac12\delta\tau)\,e^{-i\sqrt\nu\phi_0/2}\,\frac{(\hat{\mathcal V}_0)^m}{\sqrt{m!}}\,e^{-i\sqrt\nu\phi_0/2}\,U(\tfrac12\delta\tau)
+\]
+\cite[Eq.~(17) and the definition after Eq.~(12), p.~245305-4]{ZM}.
+\item Matrix elements are evaluated between Fock states. Zaletel and Mong do this in~\cite[App.~A, Eqs.~(A1)--(A11b), pp.~245305-10--11]{ZM}. Estienne et al.\ give a closed form~\cite[Eqs.~(5)--(9), p.~2]{EPRB}.
+\item On the plane and the sphere the MPS is site-dependent: $B^{m_i}[i]=B^{m_i}/\mathcal N(i)$, where $\mathcal N(i)$ is the norm of the orbital $z^i$~\cite[p.~4]{EPRB}. In our language $\mathcal N(v)^2$ corresponds to $v!$, the weight in $w_v(n)$.
+\end{itemize}
+These works aim at large cylinders, and their use is approximate:
+\begin{itemize}
+\item One keeps ``the $\chi$ most important states''~\cite[§III, p.~245305-5]{ZM}, or truncates at a maximal level $P_{\max}$ of the CFT states~\cite[p.~4]{EPRB}.
+\item The payoff is that the cost ``scales exponentially only in the circumference of the cylinder'' rather than in its area~\cite[§III, p.~245305-5]{ZM}, with bond dimension $\chi\sim e^{\alpha cL/v}(cL/v)^{-1/2}$~\cite[Eq.~(31), p.~245305-6]{ZM}.
+\item Accuracy is measured by overlaps with exact Jack states. Estienne et al.\ report, for $N=24$, that $P_{\max}=10$ captures only part of the $6.2\times10^7$ components~\cite[Fig.~1 and text, p.~4]{EPRB}.
+\end{itemize}
+
+\paragraph{Correspondence with our MPS (proved in~\cite[§7]{rankpaper}).} Identify the boson Fock space with symmetric functions by $p_\mu\mapsto q^{\ell(\mu)/2}a_{-\mu}|Q\rangle$. By the Fock norm~\cite[Eq.~(7), p.~2]{EPRB}, this is an isometry from Macdonald's $\alpha$-scalar product at $\alpha=q$~\cite[Ch.~VI, §10, p.~377, unnumbered display (the $(q,t)\to(1,1)$ limit of Ch.~VI, eq.~(1.4))]{Macdonald} to the Fock space. For $q=2$ that scalar product is the form $\ip{\cdot}{\cdot}$ appearing in~\eqref{eq:K}. Let $|\sigma\rangle\!\rangle$ be the image of the Schur function $s_\sigma$. Then the following hold:
+\begin{enumerate}
+\item \emph{Same left states.} The CFT left state at cut $l$ with $M$ particles is $\sum_S L^{(l)}_S\,|\sigma(S)\rangle\!\rangle$. Its coefficient functions are exactly our basis polynomials $L^{(l)}_S$.
+\item \emph{The box.} Fock states with $\sigma\not\subseteq M\times(l-M)$ never occur. Those with more than $M$ rows vanish in $M$ variables. Those wider than $l-M$ are killed by the truncation lemma of~\cite{rankpaper}, the same lemma that justifies step~3 of the computation of $\widehat T$ (§\ref{sec:mps}).
+\item \emph{Same transfer matrices.} Our $\widehat T^{(l)}_{M,n}$, computed from Laplace expansion and Littlewood--Richardson coefficients, is the matrix of the CFT site operator $B^n[l]$ in the basis $\{|\sigma\rangle\!\rangle\}$ restricted to the box, up to scalars depending only on $(l,M,n)$.
+\item \emph{$K$ is the CFT pairing.} The coupling~\eqref{eq:K} is the Fock inner product
+\[K_M[S,T]=(-1)^{|\sigma(S)|}\,\langle\!\langle\sigma(S)\,|\,\sigma(T)'\rangle\!\rangle .\] The mirrored contraction~\eqref{eq:contract} therefore joins a left and a mirrored right CFT sweep through the CFT's own inner product.
+\end{enumerate}
+Figure~\ref{fig:cft} shows the correspondence. These conventions were checked exactly by \texttt{cft\_compare.py}:
+\begin{itemize}
+\item the Fock pairing reproduces every coefficient of $\Delta_N^2$ for $N\le5$;
+\item every out-of-box component vanishes identically for all cuts with $l\le7$, $M\le5$ and $M(l-M)\le12$.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\input{figs/fig_cft.tex}
+\caption{Left half of the state at cut $l$, sector $M$.
+(a)~The CFT MPS of~\cite{ZM,EPRB}: site matrices $B$~\cite[Eq.~(17)]{ZM}, with a bond (double line) in the boson Fock space. Levels up to $P=M(l-M)$ can occur at this cut.
+(b)~Our MPS: a bond of dimension $\binom lM$ indexed by $S$, followed by the isometry $J:S\mapsto|\sigma(S)\rangle\!\rangle$ into the Fock space. The two left states are equal~\cite[Prop.~12]{rankpaper}, so (a) factors through the box.}\label{fig:cft}
+\end{figure}
+
+\paragraph{What the box saves.} An exact CFT MPS that keeps every Fock state at levels $P\le M(l-M)$, the most that can occur at cut $l$, carries $\sum_M\sum_{P\le M(l-M)}p(P)$ states. The rank theorem shows that only $2^l$ of them are needed (Table~\ref{tab:cft}). Restricting to at most $M$ rows, which a CFT code could do from the particle number alone, still leaves a factor of 7 to 260 between $N=10$ and $N=19$. The remaining reduction is the width bound $\sigma_1\le l-M$.
+
+\begin{table}[htbp]
+\centering
+\caption{Bond dimension at the cut $l=N-1$: CFT Fock states with level $P\le M(l-M)$, summed over the left particle number $M$; the same restricted to at most $M$ rows; and the exact Schmidt rank $2^{l}$ (rank theorem). Computed by partition counting.}\label{tab:cft}
+\begin{tabular}{rrrrr}
+\toprule
+$N$ & all Fock states & $\le M$ rows & $2^{N-1}$ & ratio (all / ours)\\
+\midrule
+10 & 9{,}774 & 3{,}687 & 512 & 19\\
+12 & 112{,}328 & 31{,}773 & 2{,}048 & 55\\
+14 & 1{,}321{,}832 & 280{,}294 & 8{,}192 & 161\\
+16 & 15{,}808{,}246 & 2{,}512{,}196 & 32{,}768 & 482\\
+18 & 191{,}283{,}150 & 22{,}775{,}320 & 131{,}072 & 1{,}459\\
+19 & 667{,}691{,}932 & 68{,}807{,}785 & 262{,}144 & 2{,}547\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{What differs.}
+\begin{itemize}
+\item \emph{Geometry.} On a cylinder of circumference $L$ the entanglement obeys an area law, which is what makes the CFT MPS efficient~\cite[§III, p.~245305-5]{ZM}. A finite droplet on the plane has no such advantage: the exact rank at the middle cut is $2^{N-1}$. Estienne et al.\ also report that convergence on the sphere is much slower than on the cylinder~\cite[Fig.~1, p.~4]{EPRB}.
+\item \emph{Exactness.} Their computations truncate ($\chi$ or $P_{\max}$) and are numerical: neither paper aims at exact integer values. We keep the full minimal bond space and compute in exact modular arithmetic with CRT reconstruction (§\ref{sec:mod}). This is necessary for $G_N$, which has 319 digits at $N=18$.
+\item \emph{Contraction.} The CFT MPS is contracted in one sweep with vacuum boundary conditions~\cite[§II.A, p.~245305-4]{ZM}. The mirrored method (v3/v4) runs two sweeps up to cut $N-1$ and joins them through the closed-form $K$, so no matrix larger than the Schmidt rank is formed.
+\item \emph{Comparison with the per-particle MPS.} Zaletel and Mong note that the per-particle Laughlin MPS of Iblisdir et al.\ has complexity $b^N$~\cite[§I, p.~245305-2]{ZM}. For a finite droplet on the plane this is unavoidable in any orbital MPS as well, since the minimal bond dimension is $2^{N-1}$ (rank theorem). The orbital MPS gains through its sparsity and the closed-form coupling, not through a sub-exponential bond dimension.
+\end{itemize}
+
+\paragraph{What is new here, relative to~\cite{ZM,EPRB}.}
+\begin{itemize}
+\item A proof that the box-restricted CFT basis is the exact minimal bond space at every cut $l\le N-1$~\cite{rankpaper}.
+\item The closed-form coupling~\eqref{eq:K} as the Fock pairing of Schur states.
+\item An exact integer contraction, which gave $G_N$ for $N=15$--$18$.
+\end{itemize}
+
+%=====================================================================
+\section{Why the bond dimension grows: entanglement in other bases}\label{sec:ent}
+
+The cost of every version scales with the Schmidt rank $2^{N-1}$ at the middle cut. This section asks two questions: whether that rank reflects a large amount of entanglement, and whether a different choice of single-particle basis or cut could lower it. The scripts are in \texttt{ent/}:
+\begin{itemize}
+\item \texttt{spectrum.py}: exact Gram matrices and $K$, spectra in 60-digit arithmetic;
+\item \texttt{subset\_rank.py} and \texttt{particle\_rank.py}: exact ranks mod a 31-bit prime;
+\item \texttt{rot\_search.py} and \texttt{rot\_batch.py}: the rotation search.
+\end{itemize}
+
+\paragraph{Rank versus entropy.} At the cut $l=N-1$, sector $M$ contributes the Schmidt weights given by the eigenvalues of $\mathcal G^L_M\,K_M\mathcal G^R_{N-M}K_M^{\mathsf T}$. Their total is $G_N/N!$, by~\eqref{eq:contract}; we divide by it. These are the Schmidt weights of the normalised state $\Delta^2$ in Gaussian-orthonormal orbitals. Table~\ref{tab:ent} and Figure~\ref{fig:ent} show the result:
+\begin{itemize}
+\item The entanglement entropy $S$ grows slowly. Successive increments fall from $0.48$ to $0.22$ between $N=3$ and $N=10$, while $\ln(\text{rank})=(N-1)\ln2$ grows linearly.
+\item At $N=10$ the ``effective'' number of states $e^{S}\approx34$ is 15 times smaller than the rank $512$.
+\item The spectrum still has a long tail: capturing $1-10^{-3}$ of the weight needs 219 states.
+\item An exact computation cannot drop any nonzero Schmidt value, since $G_{18}$ has 319 digits.
+\end{itemize}
+The exponential cost is therefore the price of exactness. It is not evidence that the state is strongly entangled in the sense of entropy.
+
+This is consistent with the area-law picture of Laughlin states, $S_A=\alpha L-\gamma+O(L^{-1})$ for a region with boundary length $L$~\cite[introduction]{HZS2007}. For the fermionic Laughlin states, Haque, Zozulya and Schoutens observe that a block of the first $l_A$ orbitals corresponds approximately to a disk-shaped region, and they extract $\gamma$ from orbital partitions~\cite[sections ``Orbital versus particle entanglement'' and ``Extracting the topological entropy'']{HZS2007}. That the orbital spectrum of a model state has the counting of its edge modes was established case by case~\cite{LiHaldane2008}; see~\cite[introduction, third paragraph]{SRB2011}. Here that counting is $\binom lM$ per sector, by the rank theorem and~\S\ref{sec:cft}.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact entanglement spectrum of $\Delta^2$ at the middle cut $l=N-1$. $S$ is the von Neumann entropy (nats); $\chi(\varepsilon)$ is the number of largest Schmidt weights needed to capture $1-\varepsilon$ of the norm; $p_{\min}$ is the smallest weight. Every weight is nonzero, so the rank is exactly $2^{N-1}$.}\label{tab:ent}
+\begin{tabular}{rrrrrrr}
+\toprule
+$N$ & rank & $S$ & $e^S$ & $\chi(10^{-3})$ & $\chi(10^{-6})$ & $p_{\min}$\\
+\midrule
+3 & 4 & 1.288 & 3.6 & 4 & 4 & $1.8\times10^{-1}$\\
+4 & 8 & 1.772 & 5.9 & 8 & 8 & $4.9\times10^{-2}$\\
+5 & 16 & 2.168 & 8.7 & 16 & 16 & $9.6\times10^{-3}$\\
+6 & 32 & 2.505 & 12.2 & 32 & 32 & $1.4\times10^{-3}$\\
+7 & 64 & 2.799 & 16.4 & 58 & 64 & $1.4\times10^{-4}$\\
+8 & 128 & 3.062 & 21.4 & 96 & 128 & $1.1\times10^{-5}$\\
+9 & 256 & 3.301 & 27.1 & 145 & 255 & $5.5\times10^{-7}$\\
+10 & 512 & 3.519 & 33.8 & 219 & 486 & $2.1\times10^{-8}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.62\textwidth,height=0.38\textwidth,xlabel={$N$},ylabel={nats},legend pos=north west,legend style={font=\footnotesize},grid=major,grid style={gray!25}]
+\addplot+[mark=square*,thick] coordinates {(3,1.386)(4,2.079)(5,2.773)(6,3.466)(7,4.159)(8,4.852)(9,5.545)(10,6.238)};
+\addlegendentry{$\ln(\text{Schmidt rank})=(N-1)\ln 2$}
+\addplot+[mark=*,thick] coordinates {(3,1.288)(4,1.772)(5,2.168)(6,2.505)(7,2.799)(8,3.062)(9,3.301)(10,3.519)};
+\addlegendentry{entanglement entropy $S$}
+\end{axis}
+\end{tikzpicture}
+\caption{Middle-cut entanglement of $\Delta^2$, computed exactly (Table~\ref{tab:ent}). The rank, which sets the cost of an exact algorithm, grows exponentially; the entropy grows much more slowly.}\label{fig:ent}
+\end{figure}
+
+\paragraph{What a change of basis can change.} The Schmidt rank across a cut is unchanged by any invertible change of basis within the left factor or within the right factor. Only the choice of which degrees of freedom form the left factor matters. In second quantization this has a compact form. In Gaussian-orthonormal orbitals $\phi_v=z^v/\sqrt{\pi v!}$ with Fock coordinates $t_v$, the state is the polynomial
+\[
+  P(t)=N!\,\det\big[y_{a+b}\big]_{a,b=0}^{N-1},\qquad y_v=\sqrt{v!}\,t_v .
+\]
+This is the Hankel determinant of the hardness reformulation; the identity was checked numerically for $N\le4$.
+\begin{itemize}
+\item A mode bipartition $V=V_A\oplus V_A^{\perp}$ of the $(2N-1)$-dimensional single-particle space has Schmidt rank equal to the flattening rank of $P$ with respect to that split of the variables. The flattening splits further by the particle number $k$ in $V_A$.
+\item A single-particle unitary $U$ acts as the linear change of variables $t\mapsto U^{\mathsf T}t$.
+\item The question ``is there a less entangled single-particle basis?'' is therefore a question about flattening ranks of a Hankel determinant under orthogonal changes of variables.
+\end{itemize}
+
+\paragraph{Other cuts in the orbital basis.} For $N\le6$ we computed the rank for every subset $A$ of orbitals, contiguous or not.
+\begin{itemize}
+\item For every size $|A|=s$, the minimum over subsets is attained by the prefix $\{0,\dots,s-1\}$ (and by the suffix), and equals $2^{s}$.
+\item Other subsets are worse. At $N=6$ the maximum is 76 for $|A|=5$, against $2^5=32$.
+\item So the natural order is the best order for an orbital-basis MPS. A tree tensor network over orbitals cannot avoid exponential rank either, since some edge must split the orbitals roughly evenly.
+\end{itemize}
+These are exact ranks for $N\le6$; the general statement is a conjecture.
+
+\paragraph{Particle cuts.} Splitting the particles instead, into the first $k$ variables and the remaining $N-k$, gives ranks larger than $2^{N-1}$ once $k\ge2$ (Table~\ref{tab:pcut}). For $N\le7$ the rank is exactly $\binom{2N-k}{k}$. This is the number of ways to place $k$ particles in the $2N-1$ orbitals with at most one particle in any two consecutive orbitals, the $(1,2)$ generalized Pauli principle of the bosonic Laughlin state~\cite[Eq.~(2) and the definition of $(k,r,N)$-admissibility]{BH2008}. It agrees with two known results:
+\begin{itemize}
+\item the particle entanglement spectrum counts the quasihole states~\cite[introduction, fourth paragraph]{SRB2011};
+\item Haque et al.'s particle-partition bound $S_A\le\log\binom{N_\phi+1-(m-1)(n_A-1)}{n_A}$~\cite[Eq.~(2)]{HZS2007}, which they derived for fermionic Laughlin states, becomes exactly $\log\binom{2N-k}{k}$ at $m=2$, $N_\phi=2(N-1)$, $n_A=k$. Our computation shows that the rank attains the count inside their bound.
+\end{itemize}
+Summed over $k$ these counts give the Fibonacci number $F_{2N+1}$, so the largest of them grows like $\varphi^{2N}\approx2.62^N$, where $\varphi$ is the golden ratio, against $2^{N}$ for the orbital cut.
+
+\begin{table}[htbp]
+\centering
+\caption{Schmidt rank of $\Delta^2$ for a particle cut ($k$ particles | $N-k$), computed exactly mod a prime, against the orbital rank $2^{N-1}$. Every entry equals $\binom{2N-k}{k}$.}\label{tab:pcut}
+\begin{tabular}{rrrrr}
+\toprule
+$N$ & $k=1$ & $k=2$ & $k=3$ & $2^{N-1}$\\
+\midrule
+3 & 5 & & & 4\\
+4 & 7 & 15 & & 8\\
+5 & 9 & 28 & & 16\\
+6 & 11 & 45 & 84 & 32\\
+7 & 13 & 66 & 165 & 64\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Rotated single-particle bases: a numerical search.} Every MPS on the $2N-1$ modes has a cut with exactly $N-1$ modes on the left. So if no $(N-1)$-dimensional subspace $V_A$ gives rank below $2^{N-1}$, no single-particle basis gives an MPS with smaller maximal bond dimension than ours.
+
+We searched over $U\in U(2N-1)$ for the cut \{first $N-1$ rotated modes\} | \{rest\}. The method:
+\begin{itemize}
+\item $U=\exp(X-X^\dagger)$ with complex $X$.
+\item Objective: the Schmidt weight outside the $R$ largest, for the normalised state.
+\item Optimiser: L-BFGS (SciPy~\cite{scipy}) with automatic differentiation in JAX~\cite{jax}.
+\item Starts: 200 random starts at three scales, followed by 100 perturb-and-reoptimise rounds from the best point.
+\item Exactness: the objective is continuous on the compact group $U(2N-1)$, so its minimum is attained. A minimum of zero would exhibit a basis with rank at most $R$ exactly.
+\end{itemize}
+Each search has two parts (Table~\ref{tab:rot}):
+\begin{itemize}
+\item \emph{Control}, $R=2^{N-1}$: can the search rediscover, from random starts, a basis as good as the orbital one?
+\item \emph{Target}, $R=2^{N-1}-1$: is there a better basis?
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\caption{Search over single-particle unitaries $U\in U(2N-1)$ at the cut with $N-1$ rotated modes on the left. ``Tail'' is the normalised Schmidt weight outside the $R$ largest weights; a tail of zero means rank $\le R$. Each line is 200 random starts plus 100 perturb-and-reoptimise rounds. The control ($R=2^{N-1}$) counts runs that reach tail $<10^{-12}$, i.e.\ rediscover an exact rank-$2^{N-1}$ basis. The orbital-basis tail at $R=2^{N-1}-1$ is its smallest Schmidt weight.}\label{tab:rot}
+\begin{tabular}{rcccc}
+\toprule
+$N$ & control hits & min tail, $R=2^{N-1}-1$ & median tail & orbital basis tail\\
+\midrule
+3 & 182/300 & $2.7\times10^{-2}$ & $4.0\times10^{-2}$ & $1.8\times10^{-1}$\\
+4 & 173/300 & $1.0\times10^{-3}$ & $3.3\times10^{-3}$ & $4.9\times10^{-2}$\\
+5 & 247/300 & $1.5\times10^{-5}$ & $1.5\times10^{-5}$ & $9.6\times10^{-3}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Reading.}
+\begin{itemize}
+\item The control succeeds in most runs (182, 173 and 247 of 300 for $N=3,4,5$), so the landscape lets the optimiser reach exact low-rank points.
+\item In the target search, no run comes close to zero. The smallest remaining weights are $0.027$, $1.0\times10^{-3}$ and $1.5\times10^{-5}$ for $N=3,4,5$.
+\item At $N=5$ the median equals the minimum to six digits, so the same minimum was found again and again.
+\item This is strong numerical evidence, though not a proof, that for $N\le5$ no single-particle basis beats the orbital MPS.
+\end{itemize}
+Two caveats:
+\begin{itemize}
+\item Rotated bases do push much more weight into the leading $2^{N-1}-1$ states. The remaining weight is smaller than the orbital basis's by factors of 7, 49 and 650 for $N=3,4,5$, at the price of a longer tail; the best $N=5$ basis has 26 Schmidt weights above $10^{-10}$. Such bases may help approximate, truncated methods, though not exact ones.
+\item The minimum falls quickly with $N$, faster than the orbital basis's smallest weight. We have not tested $N\ge6$, so we cannot exclude that the gap closes for larger $N$.
+\end{itemize}
+
+\paragraph{Consequence.} A single-particle basis with polynomial Schmidt rank at every cut would make $G_N$ computable in polynomial time, by contracting that MPS with itself. The searches above, the exhaustive orbital-subset ranks, and the particle-cut ranks all point the other way. A proof would need a lower bound on flattening ranks of the Hankel determinant that holds under every orthogonal change of variables. We know of none.
+
+%=====================================================================
+\section{Exact modular arithmetic}\label{sec:mod}
+
+\paragraph{Number of primes.} Up to v6.4 we used $b_N=\log_2(2N)!+N\log_2(2N-2)!+4$, so that $G_N<2^{b_N}$ by Lemma~\ref{lem:bound}.
+\begin{itemize}
+\item The code chooses prime size $\pi$ bits and takes $n_p=\lfloor b_N/(\pi-1)\rfloor+1$ primes in $(2^{\pi-1},2^\pi)$.
+\item Their product exceeds $2^{b_N}>G_N\ge0$. So the Chinese-remainder reconstruction in $[0,\prod p)$ returns $G_N$ exactly~\cite[§2.7]{BrentZimmermann}.
+\item Two extra primes are added (\texttt{--extra 2}). Table~\ref{tab:primes} lists $\log_2G_N$, $b_N$ and the prime counts.
+\item \emph{From v6.5} the code reconstructs $R_N$ instead. Every prime exceeds $N$, so $N!(\prod k!)^2$ is invertible modulo $p$, and $R_N\bmod p=(G_N\bmod p)\cdot\big(N!(\prod k!)^2\big)^{-1}$. The prime count uses $b'_N=\log_2\big((2N-1)!!\prod_{k<N}\binom{2k}{k}\big)+4$ from Lemma~\ref{lem:tight}, and then $G_N=R_N\cdot N!(\prod k!)^2$. At $N=20$ this is 18 primes instead of 119, so the whole prime phase fits in one round on Machine~B (about 3\,h at the uncontended per-prime time) instead of 17.2\,h. The primes are taken downwards from $2^\pi$, so the new set is a prefix of the old one.
+\end{itemize}
+
+\paragraph{No int64 overflow.} For a transfer matrix $T$, let $B_T=\max|T_{ij}|\cdot\max(\text{row nnz},\text{column nnz})$, and let $B=\max_T B_T$.
+\begin{itemize}
+\item The prime size is $\pi=\min\big(31,\;62-\lceil\log_2B\rceil\big)$.
+\item Every partial sum in $T\mathcal G$ or $T A^{\mathsf T}$, with entries of $\mathcal G,A$ in $[0,p)$, is then below $B\,p<2^{62}$.
+\item Products of two reduced residues are below $2^{62}$.
+\end{itemize}
+For $N\le18$, $B\le 2.0\times10^{8}$ (measured: 199{,}138{,}800 at $N=18$), so $\pi=31$ throughout.
+
+The entries of $K$ reach $4.5\times10^{10}$ at $N=18$. $K$ (and $Q$) are therefore reduced mod $p$ and split into 16-bit digits $K=K_{\rm lo}+2^{16}K_{\rm hi}$. The code checks that rows have fewer than $2^{15}$ nonzeros, so each digit product stays below $2^{16}\cdot2^{31}\cdot2^{15}=2^{62}$. $K$ itself is computed exactly in int64, after checking $\max|X|\cdot\max|Y|\cdot\max\text{row nnz}(X)<2^{62}$.
+
+\paragraph{The reconstruction check.} Let $G$ be the reconstruction from all primes and $G'$ the reconstruction without the last two.
+\begin{itemize}
+\item If all residues are correct, then $G=G'=G_N$, since $G_N$ is below the product of the remaining primes.
+\item If any residue is wrong, the full reconstruction lies essentially anywhere in $[0,\prod p)$. It coincides with $G'$ only if it falls below the product of the remaining primes, which has probability about $2^{-60}$.
+\end{itemize}
+So ``$G=G'$'' detects corrupted residues with overwhelming probability. It does not detect an error common to all primes; that is what the remaining checks in \S\ref{sec:checks} are for.
+
+%=====================================================================
+\section{Verification}\label{sec:checks}
+
+\paragraph{(C1) Independent exact values for $N\le12$.}
+\begin{itemize}
+\item The coefficients $c_\lambda$ were computed directly as signed counts of permutation pairs (\texttt{coeffs.cpp}) for $N\le12$. At $N=12$ there are 3{,}541{,}871 nonzero coefficients.
+\item These coefficients satisfy Dyson's identity $\sum\frac{N!}{\prod m_v!}c_\lambda^2=(2N)!/2^N$ (Lemma~\ref{lem:bound}).
+\item Every version of the matrix-product code reproduces the resulting $G_N$ exactly for $N=2,\dots,12$.
+\end{itemize}
+
+\paragraph{(C2) Agreement with published values.} T\'ellez and Forrester tabulate $\beta F^{\rm soft}_{N,4}$ for $N=3,\dots,10$ to 32 significant figures~\cite[Table~5, §3.2]{TF1999}. Inserting our exact $G_N$ into \eqref{eq:TF} reproduces every tabulated digit (Table~\ref{tab:TF}). This also confirms the normalisation in~\eqref{eq:TF}.
+
+\paragraph{(C3) Cross-method agreement.}
+\begin{itemize}
+\item The classic (v2) and mirrored (v3) contractions share only the left transfer matrices. Their right halves (top-down environment versus mirrored sweep with $K$) have no code in common. They agree exactly for $N=5,8,11$--$15$; at $N=15$, v2 ran on Machine~B and v3 on Machine~A.
+\item v3 and v4 (in RAM and with scratch files) give identical residues at $N\le15$.
+\item The column-chunked $K$ equals the unchunked $K$ entry by entry at $N=13,14$.
+\item The v4.1 setup reproduces the previous transfer matrices byte for byte at $N=13$ and $N=15$.
+\item v5 (degree blocks) gives residues identical to v4.2 for $N=5,8,11$--$15$, and v6.1 (shared $K$, blockwise contraction) gives residues identical to v5 for $N=5$--$15$.
+\item The v6 builder's $K$ equals the old builder's entry by entry for $N=5,8,11$--$15$, with both the C encoder and the pure-Python fallback. A build interrupted under the old builder and finished by the new one is also identical.
+\item Runs killed with \texttt{SIGKILL} during the sweeps or the contraction (v4.2, v5, v6.1), and a v4.2 run resumed under v5, all finish with the correct residues.
+\item The v6.3--v6.4 builders give $K$ identical to the original builder's for $N=12$--$14$ (v6.3, three bucket settings; v6.3.3 with forced phase-A throttling) and $N=12$--$15$ (v6.4); \S\ref{sec:k20}. The $N=20$ $K$ was built across v6, v6.3, v6.3.1, v6.3.3 and v6.4, which all write the same per-block files.
+\end{itemize}
+
+\paragraph{(C4) Divisibility.} Every computed $G_N$ is divisible by $N!\prod_{k<N}k!$, and also by the larger $N!(\prod_{k<N}k!)^2$ (Lemma~\ref{lem:div}, a theorem). The stronger form holds for all $N\le20$.
+\begin{itemize}
+\item This is a necessary condition only.
+\item The program reports it as ``$N!\prod k^{N-k}$ divides $G$''.
+\item It is the same statement as ``$G_N(\Gamma{=}4)/G_N(\Gamma{=}2)$ is an integer''. (An earlier note described the latter as an additional, stronger check; it is not.)
+\end{itemize}
+
+\paragraph{(C5) Chinese-remainder stability.} This holds for every reported $N$ (\S\ref{sec:mod}).
+
+\paragraph{(C6) Smoothness of the sequence.} Let $r_N=\log_{10}(G_N/G_{N-1})$, with second difference $\Delta^2 r_N$ and third difference $\Delta^3 r_N$ (Table~\ref{tab:growth}, Figure~\ref{fig:growth}).
+\begin{itemize}
+\item The ratios $\Delta^3r_N/\Delta^3r_{N-1}$ rise slowly: 0.846, 0.857, 0.866, 0.875, 0.882, 0.889, 0.895 for $N=14,\dots,20$.
+\item Extrapolating $\Delta^2 r_N$ from data at $N'<N$ only reproduces the computed value to $\le6\times10^{-5}$ for $N=15$--$20$ (Table~\ref{tab:hind}). At $N=19$ and $N=20$ the linear-ratio prediction matches all five digits shown; at $N=20$ it also predicts the leading digits $7.3433\times10^{408}$ correctly.
+\item These were computed after the fact, but use no information from the predicted $N$.
+\item A wrong $G_N$ would typically change $\Delta^2r_N$ at order one.
+\end{itemize}
+
+\paragraph{(C7) Structure of $Q_N(0)=G_N(\Gamma{=}4)/G_N(\Gamma{=}2)$.} For every $N$ this ratio has a large cofactor with no prime factor below 2000 (67 digits at $N=16$, 74 at $N=17,18$, 91 at $N=19$, 106 at $N=20$). At $N=19$, $Q_{19}(0)$ has 225 digits; after removing all prime factors below $10^7$, an 88-digit composite cofactor remains. At $N=20$, $Q_{20}(0)$ has 253 digits; its prime factors below $10^7$ are only $2^{167}3^{74}5^{34}7^{19}11^{9}13^{7}17^{3}19$, and a 106-digit composite cofactor remains. This is consistent with the irreducibility observed for the polynomial $Q_N(s)$ at $N\le11$. It is not a correctness test.
+
+\subsection{Structure beyond prime factorisation}\label{sec:patterns}
+By Lemma~\ref{lem:div}, $R_N=G_N/\big(N!\,(\prod_{k<N}k!)^2\big)$ is an integer:
+\[R_N=1,\ 4,\ 66,\ 4424,\ 1198820,\ 1310158368,\ 5764796466576,\ \dots\quad(N=1,2,\dots).\]
+The large, regular exponents of the primes $p\le N$ in $Q_N(0)$ (e.g.\ $2^{167}3^{74}5^{34}$ at $N=20$) come almost entirely from the factor $\prod_{k<N}k!=Q_N(0)/R_N$. The exponents left in $R_N$ are small and irregular ($v_2\le17$, $v_3\le10$ for $N\le20$). We looked for further structure in four ways, all with negative results:
+\begin{itemize}
+\item \emph{Sectors.} Splitting $G_N$ by the number $M$ of particles left of the cut $l=N-1$ or $l=N$ gives contributions that are each divisible by $N!(\prod k!)^2$, since the sectors are unions of orbits. For $N\le7$ the interior sectors contain large primes (e.g.\ $2146477$, $22598669$). The outer sectors factor smoothly only because each is a single monomial: $M=0$ at $l=N-1$ forces every exponent to equal $N-1$.
+\item \emph{Hankel transforms.} $\det[R_{i+j}]_{i,j<n}$ and $\det[Q_{i+j}(0)]_{i,j<n}$ contain primes above $10^5$ from $n=5$ and $n=4$ on. Writing $R_N=\det[b_{i+j}]_{i,j<N}$ with even moments ($b_{\rm odd}=0$) forces non-integral moments $b_2=4$, $b_4=65/2$, $b_6=174817/528,\dots$. This is consistent with the no-go results for determinantal formulas.
+\item \emph{Congruences.} Primes $p\in(N,4N]$ divide $R_N$ six times for $N=3,\dots,20$, against 6.8 expected for random integers. Residues modulo $2N\pm1$, $2N\pm3$ and the unit parts modulo 3, 5 and 7 show no pattern.
+\item \emph{Bases for $Q_N(s)$.} For $N\le11$ every monomial coefficient of $Q_N(s)$ is positive, so its coefficients in the binomial basis $\binom sj$ are positive too; the top one is exactly $(2N-1)!!\,\deg Q_N!$. It is not positive in the bases $\binom{s+j}{j}$ or $\binom{s+\deg Q_N-j}{\deg Q_N}$, so nothing suggests a lattice-point count.
+\end{itemize}
+
+\paragraph{Large-$N$ expansion of the free energy.} T\'ellez and Forrester fitted the soft-disk free energy to $\beta F_{N,\Gamma}=\beta f_\Gamma N+B_\Gamma N^{1/2}+K_\Gamma\log N+C_\Gamma+D_\Gamma/N$~\cite[eq.~(3.15)]{TF1999}, with $\beta f_4=-2.449884$ from their sphere data~\cite[eq.~(3.10)]{TF1999}, to test the predicted universal term $\frac{\chi}{12}\log N$ ($\chi=1$ for a disk)~\cite[eq.~(1.3)]{TF1999}. With data to $N=10$ their last soft-disk estimate was $K_4=0.084298$~\cite[Table~6]{TF1999}. We refitted with our values of \eqref{eq:TF} up to $N=20$, with $\beta f_4$ fixed at their value and the remaining coefficients solved exactly on windows of consecutive $N$:
+\begin{itemize}
+\item With their ansatz, $K_4$ settles at $0.0839$--$0.0840$ for every window from $N=11$--$14$ to $N=17$--$20$, about $0.8\%$ above $1/12$.
+\item Adding a term $E/N^2$ makes $K_4$ decrease steadily towards $1/12=0.08333$: $0.0846$, $0.0841$, $0.0837$, $0.0835$ for the windows ending at $N=17,\dots,20$. The remaining gap was therefore most likely this missing correction.
+\item The surface coefficient is $B_4\approx0.5187$, with $C_4\approx-0.029$ and $D_4\approx0.011$. With $\beta f_4$ also free the fit is ill-conditioned; it gives $\beta f_4\approx-2.44986\pm3\times10^{-5}$, consistent with~\cite[eq.~(3.10)]{TF1999}.
+\end{itemize}
+
+%=====================================================================
+\section{Performance and scaling}\label{sec:perf}
+
+\paragraph{Machines.} Machine~A is a 2-vCPU cloud VM with 8\,GB RAM, used for development and validation. Machine~B is a 128-core, 500\,GB workstation with 14\,TB of NVMe scratch [CPU model to be filled in]. From v4.2 on, a prime may also use several threads. Times on B with many concurrent workers include contention for memory bandwidth. ``Per prime'' is the wall time of one single-threaded prime job.
+
+\begin{table}[htbp]\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{Measured runs. Abbreviations: w = concurrent workers; RSS = resident memory; anon = anonymous memory.}\label{tab:perf}
+\begin{tabular}{@{}rlllllll@{}}\toprule
+$N$ & version & machine & setup & $K$ & per prime & memory / worker & total wall\\\midrule
+11 & direct coefficients & A & --- & --- & --- & --- & 195\,s\\
+12 & direct coefficients & A & --- & --- & --- & --- & $\approx$1\,h\\
+12 & v0 exact (FLINT $\Z$) & A & --- & --- & --- & --- & 166\,s\\
+13 & v1 dense mod $p$ & A & --- & --- & $\approx$330\,s & --- & (19 primes)\\
+14 & v1 dense mod $p$ & B & --- & --- & --- & --- & $\approx$1500\,s\\
+13 & v2 classic sparse & A, 2w & 43\,s & --- & 10\,s & 0.9\,GB RSS & ---\\
+14 & v2 classic sparse & A, 2w & 134\,s & --- & 85\,s & 2.6\,GB RSS & ---\\
+15 & v2 classic sparse & B, 32w & 387\,s & --- & 387--449\,s & $\le$15\,GB (inferred) & 1244\,s\\
+16 & v2 classic sparse & B, 32w & 703\,s & --- & \multicolumn{3}{l}{out of memory; $\approx$70\,GB/worker (est.)}\\
+13 & v3 mirror & A, 2w & --- & 18\,s & 3\,s & 0.32\,GB RSS & 79\,s\\
+14 & v3 mirror & A, 2w & --- & 110\,s & 16\,s & 0.97\,GB RSS & 466\,s\\
+15 & v3 mirror & A, 2w & $\approx$210\,s & 825\,s & 110--124\,s & 2.93\,GB anon & 72\,min\\
+16 & v3 mirror & B, 32w & (reused) & 426\,s & 358--373\,s & --- & 1161\,s\\
+14 & v4 (RAM) & A, 2w & --- & --- & 18\,s & 0.36\,GB RSS & 416\,s\\
+15 & v4 (RAM) & A, 1w & --- & --- & 123\,s & 1.16\,GB anon & ---\\
+15 & v4 (scratch) & A, 1w & --- & --- & 120\,s & 0.53\,GB anon & ---\\
+15 & v4.1 setup only & A, 2w & 27\,s & --- & --- & 0.09\,GB (setup) & ---\\
+17 & v4 & B, 74w & --- & --- & 4913--5532\,s & --- & 5532\,s (primes)\\
+18 & v4.1 (scratch) & B, 87w & 62\,s$^{*}$ & 17{,}503\,s$^{\ddagger}$ & 52{,}209--55{,}488\,s & $\approx$4.2\,GB$^{\S}$ & 72{,}992\,s\\
+13 & v5 & A, 1w & --- & --- & 1.2\,s & --- & ---\\
+14 & v5 & A, 1w & --- & --- & 2.1\,s & --- & ---\\
+15 & v5 & A, 1w & --- & --- & 5.9\,s & --- & ---\\
+15 & v6 $K$, v6.1 & A & --- & 191\,s & --- & 0.090\,GB RSS & ---\\
+19 & v6.1 (scratch) & B, 32w$\times$2t & --- & not recorded & 946--1{,}458\,s & --- & 65\,min (primes)\\
+20 & v6.4 $K^{\P}$ & B, 120w & --- & 68{,}436\,s & --- & 60--116\,B/term & ---\\
+20 & v6.4 (scratch) & B, 54w$\times$2t & --- & --- & 11{,}024--30{,}225\,s & --- & 61{,}903\,s (primes)\\\bottomrule
+\end{tabular}
+
+\smallskip\raggedright
+$^{*}$Last setup step only (cut 17); steps 0--16 were reused from an earlier attempt.\\
+$^{\ddagger}$40 workers; peak system RAM about 220\,GB.\\
+$^{\S}$Peak system RAM about 352\,GB over 84 workers, from the \texttt{free -g} log.\\ 32w$\times$2t: 32 prime workers with 2 threads each. The $N=19$ prime phase used about 64 core-hours, against about 1{,}240 for $N=18$ under v4.1.\\ $^{\P}$Wall time of the last restart, which built degrees 67--90 ($1.79\times10^{12}$ terms; phase A 26{,}121\,s, phase B 38{,}242\,s) and the small degrees 0--25. Degrees 37--66 were built under v6--v6.3.3 (\S\ref{sec:k20}). The $N=20$ prime phase used about 1{,}630 thread-hours. Per-prime times were 23{,}000--30{,}000\,s with 108 threads running and 11{,}000\,s for the last 11 primes, a contention factor of about 2.2.
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\caption{Effect of v5 and v6 on Machine~A: same inputs, one worker. Per-prime time is v4.2 against v5; $K$ time is the old builder (v4.1--v5) against v6; peak memory of one prime is v5 against v6.1.}\label{tab:v5v6}
+\begin{tabular}{@{}rrrrrrr@{}}\toprule
+$N$ & \multicolumn{2}{c}{per prime (s)} & \multicolumn{2}{c}{$K$ build (s)} & \multicolumn{2}{c}{peak RSS / prime (MB)}\\
+ & v4.2 & v5 & old & v6 & v5 & v6.1\\\midrule
+13 & 3.2 & 1.2 & 21.2 & 4.3 & --- & ---\\
+14 & 17.2 & 2.1 & 136.3 & 22.8 & 85 & 63\\
+15 & 113.6 & 5.9 & 979.5 & 191.4 & 164 & 90\\
+\bottomrule\end{tabular}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\caption{Sizes of the bases. The left Schmidt rank at the middle cut is $2^{N-1}$. ``Classic peak'' is the largest spanning set of the top-down environment, over all sectors. The next two columns give the largest dense sector in v3, $\binom{N}{\lfloor N/2\rfloor}$, and in v4, $\binom{N-1}{\lfloor (N-1)/2\rfloor}$. The last gives the largest degree block at cut $N-1$ (v5, Lemma~\ref{lem:grade}).}\label{tab:struct}
+\begin{tabular}{@{}rrrrrr@{}}\toprule
+$N$ & rank $2^{N-1}$ & classic peak (all sectors) & v3 sector & v4 sector & v5 block\\\midrule
+6 & 32 & 45 & 20 & 10 & 2 \\
+8 & 128 & 211 & 70 & 35 & 5 \\
+10 & 512 & 990 & 252 & 126 & 12 \\
+11 & 1{,}024 & 2{,}295 & 462 & 252 & 20 \\
+12 & 2{,}048 & 5{,}171 & 924 & 462 & 32 \\
+13 & 4{,}096 & 11{,}407 & 1{,}716 & 924 & 58 \\
+14 & 8{,}192 & 24{,}681 & 3{,}432 & 1{,}716 & 94 \\
+15 & 16{,}384 & 55{,}987 & 6{,}435 & 3{,}432 & 169 \\
+16 & 32{,}768 & 128{,}932 & 12{,}870 & 6{,}435 & 289 \\
+17 & 65{,}536 & --- & 24{,}310 & 12{,}870 & 526 \\
+18 & 131{,}072 & --- & 48{,}620 & 24{,}310 & 910 \\
+19 & 262{,}144 & --- & 92{,}378 & 48{,}620 & 1{,}667 \\
+20 & 524{,}288 & --- & 184{,}756 & 92{,}378 & 2{,}934 \\
+\bottomrule\end{tabular}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\caption{The coupling matrix $K$, summed over sectors. ``Dense'' is $\sum_M\binom{N-1}{M}\binom{N}{N-M}$. Times are for the old builder on Machine~A with 2 workers, except $^\dagger$ (B, 32 workers) and $^\ddagger$ (B, 40 workers). The v6 builder's times are in Table~\ref{tab:v5v6}. At $N=19$, the largest $K_M$ in CSR form is 1.2\,GB; at $N=20$, it is 4.3\,GB (17.7\,GB over all $M$).}\label{tab:K}
+\begin{tabular}{@{}rrrrrr@{}}\toprule
+$N$ & nonzeros & dense & density & $\max|K|$ & build time (s)\\\midrule
+6 & 59 & 462 & 12.8\% & 12 & 0.03 \\
+7 & 169 & 1{,}716 & 9.8\% & 30 & 0.06 \\
+8 & 513 & 6{,}435 & 8.0\% & 76 & 0.06 \\
+9 & 1{,}620 & 24{,}310 & 6.7\% & 288 & 0.09 \\
+10 & 5{,}270 & 92{,}378 & 5.7\% & 1{,}056 & 0.18 \\
+11 & 17{,}535 & 352{,}716 & 5.0\% & 6{,}096 & 0.86 \\
+12 & 59{,}376 & 1{,}352{,}078 & 4.4\% & 29{,}440 & 4.54 \\
+13 & 203{,}874 & 5{,}200{,}300 & 3.9\% & 238{,}560 & 18 \\
+14 & 708{,}068 & 20{,}058{,}300 & 3.5\% & 1{,}751{,}040 & 110 \\
+15 & 2{,}482{,}816 & 77{,}558{,}760 & 3.2\% & 17{,}585{,}248 & 825 \\
+16 & --- & --- & --- & 202{,}262{,}208 & 426$^{\dagger}$ \\
+18 & --- & --- & --- & 45{,}191{,}797{,}440 & 17{,}503$^{\ddagger}$ \\
+\bottomrule\end{tabular}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\caption{Bounds and prime counts (31-bit primes; ``primes'' includes the 2 check primes). The right half uses Lemma~\ref{lem:tight}. $^{*}$At $N=20$ the driver chose 28-bit primes, $p_{\rm bits}=\min(31,\,62-\lceil\log_2 B\rceil)$ with product bound $B=1.15\times10^{10}$, so that int64 products cannot overflow; 117 primes cover the bound.}\label{tab:primes}
+\begin{tabular}{@{}rrrrrrr@{}}\toprule
+ & \multicolumn{3}{c}{$G_N$, old bound (to v6.4)} & \multicolumn{3}{c}{$R_N$, tight bound (v6.5)}\\
+$N$ & $\log_2 G_N$ & $b_N$ & primes & $\log_2 R_N$ & $b'_N$ & primes\\\midrule
+12 & 397 & 922 & 33 & 133 & 152 & 8 \\
+13 & 483 & 1120 & 40 & 157 & 178 & 8 \\
+14 & 578 & 1339 & 47 & 183 & 206 & 9 \\
+15 & 682 & 1581 & 55 & 211 & 236 & 10 \\
+16 & 797 & 1845 & 64 & 242 & 268 & 11 \\
+17 & 922 & 2132 & 74 & 274 & 303 & 13 \\
+18 & 1057 & 2442 & 84 & 308 & 339 & 14 \\
+19 & 1202 & 2776 & 95 & 344 & 377 & 15 \\
+20 & 1359 & 3134 & 119$^{*}$ & 382 & 417 & 18 \\
+\bottomrule\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[width=0.48\textwidth,height=6.2cm,xlabel={$N$},ylabel={size},legend pos=north west,legend style={font=\scriptsize},title={\small basis sizes}]
+\addplot[mark=*,red] coordinates {(6,45) (8,211) (10,990) (11,2295) (12,5171) (13,11407) (14,24681) (15,55987) (16,128932)}; \addlegendentry{classic env.\ peak}
+\addplot[mark=square,black] coordinates {(6,32) (7,64) (8,128) (9,256) (10,512) (11,1024) (12,2048) (13,4096) (14,8192) (15,16384) (16,32768) (17,65536) (18,131072)}; \addlegendentry{rank $2^{N-1}$}
+\addplot[mark=triangle,blue] coordinates {(6,20) (7,35) (8,70) (9,126) (10,252) (11,462) (12,924) (13,1716) (14,3432) (15,6435) (16,12870) (17,24310) (18,48620)}; \addlegendentry{v3 largest sector}
+\addplot[mark=o,teal] coordinates {(6,10) (7,20) (8,35) (9,70) (10,126) (11,252) (12,462) (13,924) (14,1716) (15,3432) (16,6435) (17,12870) (18,24310)}; \addlegendentry{v4 largest sector}
+\end{semilogyaxis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{semilogyaxis}[width=0.48\textwidth,height=6.2cm,xlabel={$N$},ylabel={entries},legend pos=north west,legend style={font=\scriptsize},title={\small coupling matrix $K$}]
+\addplot[mark=*,blue] coordinates {(6,59) (7,169) (8,513) (9,1620) (10,5270) (11,17535) (12,59376) (13,203874) (14,708068) (15,2482816)}; \addlegendentry{nonzeros}
+\addplot[mark=square,gray] coordinates {(6,462) (7,1716) (8,6435) (9,24310) (10,92378) (11,352716) (12,1352078) (13,5200300) (14,20058300) (15,77558760)}; \addlegendentry{dense size}
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{Left: the classic top-down environment against the Schmidt rank and the largest dense sector of the mirrored methods. Right: sparsity of $K$.}\label{fig:struct}
+\end{figure}
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{semilogyaxis}[width=0.48\textwidth,height=6.2cm,xlabel={$N$},ylabel={seconds per prime},legend style={font=\scriptsize,at={(0.5,-0.22)},anchor=north,legend columns=2},title={\small time per prime}]
+\addplot[mark=*,red] coordinates {(13,10) (14,85)}; \addlegendentry{v2, A}
+\addplot[mark=triangle,blue] coordinates {(13,3) (14,16) (15,117)}; \addlegendentry{v3, A}
+\addplot[mark=o,teal] coordinates {(14,18) (15,123)}; \addlegendentry{v4, A}
+\addplot[mark=diamond*,orange,dashed] coordinates {(15,420) (16,365) (17,5200) (18,53800)}; \addlegendentry{B, all primes concurrent}
+\addplot[mark=pentagon*,violet] coordinates {(13,1.2) (14,2.1) (15,5.9)}; \addlegendentry{v5, A}
+\addplot[mark=star,violet,very thick,only marks] coordinates {(19,1200)}; \addlegendentry{v6.1, B, 32w$\times$2t}
+\addplot[mark=triangle*,violet,very thick,only marks] coordinates {(20,24667) (20,11200)}; \addlegendentry{v6.4, B: 108 vs.\ ${\le}22$ threads}
+\end{semilogyaxis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{semilogyaxis}[width=0.48\textwidth,height=6.2cm,xlabel={$N$},ylabel={GB per worker},legend style={font=\scriptsize,at={(0.5,-0.22)},anchor=north,legend columns=2},title={\small memory per prime worker}]
+\addplot[mark=*,red] coordinates {(13,0.9) (14,2.6)}; \addlegendentry{v2 (RSS)}
+\addplot[mark=*,red,dashed,mark options={fill=white}] coordinates {(15,13) (16,70)}; \addlegendentry{v2 (est.)}
+\addplot[mark=triangle,blue] coordinates {(13,0.32) (14,0.97) (15,2.93)}; \addlegendentry{v3}
+\addplot[mark=o,teal] coordinates {(14,0.36) (15,1.16)}; \addlegendentry{v4 RAM}
+\addplot[mark=square,teal] coordinates {(15,0.53) (18,4.2)}; \addlegendentry{v4 scratch}
+\addplot[mark=pentagon*,violet] coordinates {(14,0.063) (15,0.090)}; \addlegendentry{v6.1 (RSS)}
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{Measured cost per prime. The B points ($N\ge15$) ran 32--84 primes at once and include memory-bandwidth contention. The B points are v2 at $N=15$, v3 at $N=16$ and v4 at $N=17,18$. The $N=18$ memory point is system RAM divided by 84 workers. Dashed red points are extrapolations. The $N=19$ point (v6.1, midpoint of 946--1{,}458\,s) is below the $N=18$ v4 point by a factor of about 45. The two $N=20$ points (v6.4) are the mean with 108 threads running (24{,}667\,s) and the last primes, run with few others (about 11{,}200\,s).}\label{fig:cost}
+\end{figure}
+
+\paragraph{Observed scaling.}
+\begin{itemize}
+\item From $N=13$ to $15$ on Machine~A, time per prime grows by about $7\times$ per unit of $N$ (v3/v4).
+\item On Machine~B, with all primes running at once, the growth is about $10$--$14\times$ from $N=16$ to $18$. This includes increasing contention.
+\item The number of primes grows roughly linearly, from 55 to 84 for $N=15$ to $18$.
+\item Memory per worker for v4 grows about $3\times$ per unit of $N$. It is dominated by $\sum_M\binom{N-1}{M}^2=\binom{2N-2}{N-1}$ entries of $\mathcal G^L$ and $\mathcal G^R$.
+\item By that v4 scaling, $N=19$ would have needed several days per prime and about 15\,GB of anonymous memory per worker with scratch. With v5--v6.1 it took 16--24 minutes per prime.
+\end{itemize}
+
+\paragraph{After v5.} Degree blocking changes the dominant cost. Gram storage per prime is the sum of squared block sizes rather than of squared sectors: 4.1\,GB at $N=19$ and about 15\,GB at $N=20$, against 164\,GB for v4 at $N=19$. Time per prime grew by about $2.8\times$ per unit of $N$ from $N=14$ to $15$ on Machine~A, against $7\times$ for v4. $K$ is now the larger fixed cost: its build grows by about $5$--$8\times$ per unit of $N$ (Table~\ref{tab:v5v6}).
+
+\paragraph{\boldmath $N=20$ in practice.} The $K$ build dominated. Under v6.4 its phase A cost 13--15\,ns per coproduct term and phase B 21\,ns, so the full $K$ ($3.46\times10^{12}$ terms) would take about 36\,h on Machine~B from the start. The work folder peaks at 16 bytes per term, about 2.4\,TB at degrees 66--69. The prime phase was slower than our earlier estimate of 1--1.5\,h per prime: without contention a prime took about 11{,}000\,s, roughly $10\times$ the $N=19$ cost. The dense Gram products account for about $6.5\times$ of that: summed over all cuts, $\sum b^3$ over the degree blocks grows by 6.46 (the largest block grows from 1{,}667 to 2{,}934, the number of blocks only by 1.23). The rest most likely comes from the contraction with $K$, whose largest block $K_M$ grows from 1.2 to 4.3\,GB; we did not profile it. With 108 threads running, contention (most likely for memory bandwidth) added a further factor of about 2.2. For $N=21$, both $K$ and the primes should grow by roughly another order of magnitude, so $N=21$ will need either a different way to build $K$ or a substantially larger machine.
+
+%=====================================================================
+\section{Results}
+
+\begin{table}[htbp]\centering\small
+\caption{Exact values of $G_N$ (eq.~\ref{eq:GN}). Values for $N\le11$ agree with the direct computation; those for $N\le10$ also agree with~\cite[Table~5]{TF1999}.}\label{tab:values}
+\begin{tabular}{@{}r r >{\raggedright\arraybackslash}p{0.78\textwidth}@{}}\toprule
+$N$ & digits & $G_N$\\\midrule
+12 & 120 & \seqsplit{368594149675613086013505992615795059899155313687845214520130721160874079468204001748571874323647692800000000000000000000} \\ \midrule
+13 & 146 & \seqsplit{20258173353017507330982688749587927507913373030964224771148940264193631082762024979397334514285804914825497891611154055168000000000000000000000000} \\ \midrule
+14 & 174 & \seqsplit{812400267778344114688244737034555794891425530449686882169724992966570476473829504710218159462749096613343325703566840040135816687034771136200048640000000000000000000000000000} \\ \midrule
+15 & 206 & \seqsplit{27422619096660166101202680760409680232037142678102270158491168528147205895862350282324190063900556170942534892223013619862522005151872606195909898157021954252052741960499200000000000000000000000000000000000} \\ \midrule
+16 & 240 & \seqsplit{890280967743676864943577754878362463871906861547724430362586642521443028359846183277622937623347236712325427677109685629889003018803951159562764260321446706529712684845483820774214552442786467868049408000000000000000000000000000000000000000} \\ \midrule
+17 & 278 & \seqsplit{31500129298421907029515680163601396628914665484276711871694109156911034110481358748642481265935434999322300504607170839429671083224025296390561935286656241707025364918152145049578156044814652984673250519157463100922773073016205082624000000000000000000000000000000000000000000000} \\ \midrule
+18 & 319 & \seqsplit{1366334187039663883874302893785784759702621192988369848319861818412057542973482190862179183248942982302100284754004516874072445526554758079492535130823974129944967004930973851683043708202551986810389378551805740824878359531009161746421771513043078161945388350701568000000000000000000000000000000000000000000000000000000} \\ \midrule
+19 & 362 & \seqsplit{81191981726167002685064821398859324364859182665190879023992658386879721725109433787656099464164792413733128177772701356790530322048816573957444634716646437246154433193069263070602327140875433957387937058144016595298236508980482962973855097816709725884765374806069954386465211863886128177357023244850298880000000000000000000000000000000000000000000000000000000000} \\ \midrule
+20 & 409 & \seqsplit{7343320781455471245519670470893035926409723088214307741904410241685001234550908619395514874147606493554664420613719370270181063473522635021597213699390465463961550830471441968304282462499439832960570829559744620539438559416754729340525526581466446978451371480923591897419920588115724927623211514648569281448997283895482788210236840097926348800000000000000000000000000000000000000000000000000000000000000000000} \\ 
+\bottomrule\end{tabular}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\caption{Growth of $G_N$: $r_N=\log_{10}(G_N/G_{N-1})$, with its second and third differences.}\label{tab:growth}
+\begin{tabular}{@{}rrrrr@{}}\toprule
+$N$ & $\log_{10}G_N$ & $r_N$ & $\Delta^2 r_N$ & $\Delta^3 r_N$\\\midrule
+6 & 21.0518 & 7.97508 & 0.17505 & -0.04467 \\
+7 & 31.2550 & 10.20322 & 0.14539 & -0.02967 \\
+8 & 43.8108 & 12.55577 & 0.12441 & -0.02098 \\
+9 & 58.8279 & 15.01708 & 0.10876 & -0.01564 \\
+10 & 76.4029 & 17.57502 & 0.09663 & -0.01214 \\
+11 & 96.6228 & 20.21989 & 0.08693 & -0.00970 \\
+12 & 119.5665 & 22.94376 & 0.07901 & -0.00792 \\
+13 & 145.3066 & 25.74005 & 0.07241 & -0.00660 \\
+14 & 173.9098 & 28.60317 & 0.06683 & -0.00558 \\
+15 & 205.4381 & 31.52834 & 0.06205 & -0.00478 \\
+16 & 239.9495 & 34.51142 & 0.05791 & -0.00414 \\
+17 & 277.4983 & 37.54879 & 0.05429 & -0.00362 \\
+18 & 318.1356 & 40.63724 & 0.05109 & -0.00320 \\
+19 & 361.9095 & 43.77396 & 0.04825 & -0.00284 \\
+20 & 408.8659 & 46.95638 & 0.04571 & -0.00254 \\
+\bottomrule\end{tabular}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\caption{Predictions of $\Delta^2 r_N$ using only $N'<N$: constant ratio of successive $\Delta^3$, or linearly extrapolated ratio.}\label{tab:hind}
+\begin{tabular}{@{}rrrr@{}}\toprule
+$N$ & constant ratio & linear ratio & computed\\\midrule
+15 & 0.06211 & 0.06204 & 0.06205 \\
+16 & 0.05796 & 0.05790 & 0.05791 \\
+17 & 0.05432 & 0.05428 & 0.05429 \\
+18 & 0.05112 & 0.05109 & 0.05109 \\
+19 & 0.04827 & 0.04825 & 0.04825 \\
+20 & 0.04573 & 0.04571 & 0.04571 \\
+\bottomrule\end{tabular}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\caption{Check (C2): soft-disk free energy at $\Gamma=4$ from our exact $G_N$ via \eqref{eq:TF}, against~\cite[Table~5]{TF1999}.}\label{tab:TF}
+\begin{tabular}{@{}rlll@{}}\toprule
+$N$ & from $G_N$ (33 digits) & T\'ellez--Forrester & $|\text{difference}|$\\\midrule
+3 & \texttt{-6.38430353764202167882687100789504} & \texttt{-6.38430353764202167882687100789504} & $3.9\times10^{-34}$ \\
+4 & \texttt{-8.67246771929839719253598118439664} & \texttt{-8.67246771929839719253598118439664} & $2.4\times10^{-33}$ \\
+5 & \texttt{-10.9817913623032469741300225072724} & \texttt{-10.9817913623032469741300225072724} & $3.1\times10^{-32}$ \\
+6 & \texttt{-13.3060582270200975291371029447052} & \texttt{-13.3060582270200975291371029447052} & $5.3\times10^{-33}$ \\
+7 & \texttt{-15.6414978836634761215222474874096} & \texttt{-15.6414978836634761215222474874096} & $4.9\times10^{-32}$ \\
+8 & \texttt{-17.9856458201720068377211714643236} & \texttt{-17.9856458201720068377211714643235} & $9.6\times10^{-32}$ \\
+9 & \texttt{-20.336822796931336326271172443069} & \texttt{-20.3368227969313363262711724430690} & $2.0\times10^{-32}$ \\
+10 & \texttt{-22.6938278975627003536283880871544} & \texttt{-22.6938278975627003536283880871543} & $1.1\times10^{-31}$ \\
+\bottomrule\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.48\textwidth,height=6cm,xlabel={$N$},ylabel={$\Delta^2 r_N$},title={\small second difference}]
+\addplot[mark=*,blue] coordinates {(6,0.17505) (7,0.14539) (8,0.12441) (9,0.10876) (10,0.09663) (11,0.08693) (12,0.07901) (13,0.07241) (14,0.06683) (15,0.06205) (16,0.05791) (17,0.05429) (18,0.05109) (19,0.04825) (20,0.04571)};
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{semilogyaxis}[width=0.48\textwidth,height=6cm,xlabel={$N$},ylabel={$-\Delta^3 r_N$},title={\small third difference}]
+\addplot[mark=*,red] coordinates {(6,0.044675) (7,0.029667) (8,0.020980) (9,0.015643) (10,0.012137) (11,0.009696) (12,0.007924) (13,0.006598) (14,0.005579) (15,0.004780) (16,0.004141) (17,0.003622) (18,0.003196) (19,0.002840) (20,0.002541)};
+\end{semilogyaxis}
+\end{tikzpicture}
+\caption{Smoothness of the sequence through $N=20$ (check C6).}\label{fig:growth}
+\end{figure}
+
+%=====================================================================
+\section{Software, data and reproduction}
+
+\paragraph{Files.}
+\begin{itemize}
+\item \texttt{mps\_big2.py}: driver. It builds the setup, runs the per-prime jobs in a process pool or as Slurm array tasks, performs the CRT, and runs the checks.
+\item \texttt{exact\_mps.py}: transfer tensors.
+\item \texttt{kmat.py} and \texttt{kcoprod.c}: the coupling matrix (v6.4 builder; \texttt{kcoprod.c}, compiled on first use against \texttt{liblrcalc}, provides the split one-pass coproduct of \S\ref{sec:k20}).
+\item Proof checks: \texttt{coupling.py} and \texttt{gram\_check.py}.
+\item \texttt{LaughlinRank.lean}: formal verification of the core of the rank theorem in Lean~4 with Mathlib~\cite{lean4,mathlib}.
+\end{itemize}
+
+\paragraph{Dependencies.} Python~3 with \texttt{python-flint}~\cite{flint}, \texttt{lrcalc}~2.1~\cite{lrcalc}, NumPy~\cite{numpy} and SciPy~\cite{scipy}.
+
+\paragraph{Commands.} The $N=18$ run used
+\begin{verbatim}
+python3 mps_big2.py 18 --workers 87 --kworkers 40 \
+        --scratch <nvme dir> --block-mb 512
+\end{verbatim}
+The $N=19$ prime phase ran v6.1 with \texttt{--workers 32 --threads 2} and \texttt{--scratch}. Without \texttt{--dense}, the driver uses the degree-blocked path.
+
+%=====================================================================
+\appendix
+\section{Worked example: \texorpdfstring{$N=3$}{N=3}}\label{app:example}
+
+This appendix carries out every step of the mirrored method (\S\ref{sec:versions}) by hand for $N=3$. The numbers were printed by \texttt{worked\_example.py}. That script uses the production routines (\texttt{exact\_mps.trans} for $\widehat T$, and \texttt{kmat.jobs}/\texttt{kmat.block} for $K$), works in exact rational arithmetic, and checks every Gram matrix against brute-force inner products of the polynomials $L_S$. The production driver \texttt{mps\_big2.py 3} gives the same final value.
+
+\paragraph{Warm-up, $N=2$.} Here $\Delta^2=x_0^2-2x_0x_1+x_1^2$, with three orbitals $0,1,2$.
+\begin{itemize}
+\item \emph{Direct sum.} By~\eqref{eq:Gsum}, $G_2/2!=1^2\,w_0(1)w_2(1)+(-2)^2\,w_1(2)=2+2=4$.
+\item \emph{Left sweep} to cut $N-1=1$: $\mathcal G^L_0=\mathcal G^L_1=[1]$.
+\item \emph{Mirrored sweep} to cut $2$, with weights $w_2,w_1$: $\mathcal G^R_1=\mathrm{diag}(2,1)$ and $\mathcal G^R_2=[(-2)^2w_1(2)]=[2]$.
+\item \emph{Coupling:} $K_0=[1]$ and $K_1=[1\ \ 0]$.
+\item \emph{Contraction~\eqref{eq:contract}:} $1\cdot2\cdot1+(K_1\mathcal G^R_1K_1^{\mathsf T})\cdot1=2+2=4$, so $G_2=8$.
+\end{itemize}
+
+\subsection{The target}
+For $N=3$ there are five orbitals $v=0,\dots,4$, with weights $w_v(n)=(v!)^n/n!$. Five orbits of monomials occur in $\Delta^2$ (Table~\ref{tab:ex-orbits}). The cut used by the mirrored method is $N-1=2$: orbitals $\{0,1\}$ lie on the left and $\{2,3,4\}$ on the right. Each orbit is labelled by the number $M$ of particles in orbitals $\{0,1\}$ and the number $n$ in orbital~2. These labels are used below to check each piece of the contraction separately.
+
+\begin{table}[htbp]
+\centering
+\caption{The orbits of $\Delta^2$ for $N=3$ and the direct sum~\eqref{eq:Gsum}. Here $(n_0,\dots,n_4)$ are the orbital occupations, $M=n_0+n_1$ and $n=n_2$. The total is $G_3/3!=264$, so $G_3=1584$.}\label{tab:ex-orbits}
+\begin{tabular}{cccccccc}
+\toprule
+$\lambda$ & $c_\lambda$ & $(n_0,\dots,n_4)$ & $\prod_vw_v(n_v)$ & $c_\lambda^2\prod_vw_v(n_v)$ & $M$ & $n$\\
+\midrule
+$(4,2,0)$ & $1$ & $(1,0,1,0,1)$ & $1\cdot2\cdot24=48$ & 48 & 1 & 1\\
+$(4,1,1)$ & $-2$ & $(0,2,0,0,1)$ & $\tfrac12\cdot24=12$ & 48 & 2 & 0\\
+$(3,3,0)$ & $-2$ & $(1,0,0,2,0)$ & $1\cdot\tfrac{36}{2}=18$ & 72 & 1 & 0\\
+$(3,2,1)$ & $2$ & $(0,1,1,1,0)$ & $1\cdot2\cdot6=12$ & 48 & 1 & 1\\
+$(2,2,2)$ & $-6$ & $(0,0,3,0,0)$ & $\tfrac{8}{6}=\tfrac43$ & 48 & 0 & 3\\
+\midrule
+ & & & & 264 & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Bases and transfer tensors}
+The left basis at cut $l$ is $L^{(l)}_S=P_l(a_{\delta_M}a_S)$, for $S\subseteq[0,l)$ with $|S|=M$, written in variables $y_0,\dots,y_{M-1}$. The cuts needed are:
+\begin{itemize}
+\item \emph{Cut 1:} $L_\varnothing=1$ and $L_{\{0\}}=1$.
+\item \emph{Cut 2:}
+\begin{itemize}
+\item $M=1$: $L_{\{0\}}=1$ and $L_{\{1\}}=y_0$.
+\item $M=2$: $L_{\{0,1\}}=P_2\big((y_0-y_1)^2\big)=-2y_0y_1$.
+\end{itemize}
+\item \emph{Cut 3:}
+\begin{itemize}
+\item $M=1$: $1$, $y_0$ and $y_0^2$.
+\item $M=2$: $L_{\{0,1\}}=y_0^2-2y_0y_1+y_1^2$, $L_{\{0,2\}}=-y_0^2y_1-y_0y_1^2$ and $L_{\{1,2\}}=-2y_0^2y_1^2$.
+\item $M=3$: $L_{\{0,1,2\}}=-6y_0^2y_1^2y_2^2$.
+\end{itemize}
+\end{itemize}
+The transfer tensor $\widehat T^{(l)}_{M,n}$ reads off the coefficient of $y_{M-n}^{\,l}\cdots y_{M-1}^{\,l}$, the last $n$ variables placed in orbital $l$, and re-expands it in the cut-$l$ basis. For example, the coefficient of $y_1^2$ in $L^{(3)}_{\{0,2\}}$ is $-y_0=-L^{(2)}_{\{1\}}$, so $\widehat T^{(2)}_{2,1}[\{0,2\},\{1\}]=-1$. The nonzero tensors are listed below. Rows are $S\subseteq[0,l+1)$ and columns are $S'\subseteq[0,l)$, both in lexicographic order.
+\begin{itemize}
+\item $\widehat T^{(0)}_{1,1}=[1]$.
+\item $\widehat T^{(1)}_{1,0}=\begin{psmallmatrix}1\\0\end{psmallmatrix}$, $\widehat T^{(1)}_{1,1}=\begin{psmallmatrix}0\\1\end{psmallmatrix}$, and $\widehat T^{(1)}_{2,2}=[-2]$.
+\item $\widehat T^{(2)}_{1,0}=\begin{psmallmatrix}1&0\\0&1\\0&0\end{psmallmatrix}$ and $\widehat T^{(2)}_{1,1}=\begin{psmallmatrix}0\\0\\1\end{psmallmatrix}$.
+\item $\widehat T^{(2)}_{2,0}=\begin{psmallmatrix}1\\0\\0\end{psmallmatrix}$, $\widehat T^{(2)}_{2,1}=\begin{psmallmatrix}1&0\\0&-1\\0&0\end{psmallmatrix}$, $\widehat T^{(2)}_{2,2}=\begin{psmallmatrix}0\\0\\-2\end{psmallmatrix}$, and $\widehat T^{(2)}_{3,3}=[-6]$.
+\end{itemize}
+All $\widehat T^{(l)}_{M,0}$ with $M\le l$ are inclusions. In addition, $\widehat T^{(l)}_{0,0}=[1]$. The code stores $T=\widehat T/n!$; for instance, $T^{(2)}_{3,3}=[-1]$.
+
+\subsection{The two sweeps}
+\paragraph{Left sweep} to cut $N-1=2$, with weights $w_0$ and $w_1$, both equal to $1/n!$. By~\eqref{eq:recursion},
+\[
+  \mathcal G^L_0=[1],\qquad \mathcal G^L_1=\mathrm{diag}(1,1),\qquad \mathcal G^L_2=\big[(-2)^2\,w_1(2)\big]=[2].
+\]
+\paragraph{Mirrored sweep} to mirrored cut $N=3$. The mirrored orbitals $0,1,2$ carry the weights of the physical orbitals $4,3,2$, and the transfer tensors are the same.
+\begin{itemize}
+\item \emph{Cut 1} (weight $w_4$): $\mathcal G^R_1=[w_4(1)]=[24]$.
+\item \emph{Cut 2} (weight $w_3$): $\mathcal G^R_1=\mathrm{diag}(24,\,w_3(1))=\mathrm{diag}(24,6)$ and $\mathcal G^R_2=\big[(-2)^2w_3(2)\big]=[72]$.
+\item \emph{Cut 3} (weight $w_2$):
+\begin{align*}
+  \mathcal G^R_1&=\mathrm{diag}(24,\,6,\,w_2(1))=\mathrm{diag}(24,6,2),\\
+  \mathcal G^R_2&=\mathrm{diag}\big(72+w_2(1)\cdot24,\;w_2(1)\cdot(-1)^2\cdot6,\;w_2(2)\cdot(-2)^2\big)=\mathrm{diag}(120,12,8),\\
+  \mathcal G^R_3&=\big[w_2(3)\cdot(-6)^2\big]=[48].
+\end{align*}
+\end{itemize}
+The first diagonal entry of $\mathcal G^R_2$ collects two terms of~\eqref{eq:recursion}: $n=0$ from $\mathcal G^R_2$ at cut 2, and $n=1$ from $\mathcal G^R_1[\{0\},\{0\}]$. For $N=3$ every Gram matrix happens to be diagonal. Off-diagonal entries first appear at $N=4$, between basis elements of equal degree $|\sigma(S)|$. An example is $\mathcal G^R_2[\{0,3\},\{1,2\}]=-720$ at mirrored cut~4.
+
+\subsection{The coupling}
+Write $\sigma(S)$ for the partition of $S$. For $S\subseteq[0,2)$, the sets $\varnothing$, $\{0\}$, $\{1\}$ and $\{0,1\}$ give $\sigma=\varnothing$, $\varnothing$, $(1)$ and $\varnothing$. For $T\subseteq[0,3)$ with $|T|=2$, the sets $\{0,1\}$, $\{0,2\}$ and $\{1,2\}$ give $\sigma(T)'=\varnothing$, $(1)$ and $(2)$. Then~\eqref{eq:K} gives:
+\begin{itemize}
+\item $K_0=[1]$.
+\item $K_2=[1\ \ 0\ \ 0]$.
+\item $K_1=\begin{psmallmatrix}1&0&0\\0&-2&0\end{psmallmatrix}$. The entry $-2$ is $-\ip{s_1}{s_1}=-z_{(1)}2^{1}$. Equivalently, it is $-\sum_{\alpha,\beta}(c^{(1)}_{\alpha\beta})^2=-2$, from $(\alpha,\beta)=((1),\varnothing)$ and $(\varnothing,(1))$. The entry $K_1[\{1\},\{1,2\}]$ vanishes because $|\sigma|\ne|\tau'|$.
+\end{itemize}
+\texttt{kmat.py} returns the same three matrices.
+
+\subsection{Contraction (v3)}
+By~\eqref{eq:contract}:
+\begin{align*}
+M=0:&\quad \langle K_0\,\mathcal G^R_3\,K_0^{\mathsf T},\,\mathcal G^L_0\rangle=48,\\
+M=1:&\quad \langle K_1\,\mathcal G^R_2\,K_1^{\mathsf T},\,\mathcal G^L_1\rangle=\langle\mathrm{diag}(120,\;4\cdot12),\,\mathrm{diag}(1,1)\rangle=168,\\
+M=2:&\quad \langle K_2\,\mathcal G^R_1\,K_2^{\mathsf T},\,\mathcal G^L_2\rangle=24\cdot2=48 .
+\end{align*}
+The sum is $264=G_3/3!$. Each sector agrees with Table~\ref{tab:ex-orbits} grouped by $M$: $48$ from $(2,2,2)$; $48+72+48=168$ from $(4,2,0)$, $(3,3,0)$ and $(3,2,1)$; and $48$ from $(4,1,1)$.
+
+\subsection{Contraction (v4)}
+Equation~\eqref{eq:fold} uses the mirrored Gram matrices at cut $N-1=2$ and $Q_{M,n}=K_M\widehat T^{(2)}_{3-M,n}$, with weight $w_2(n)$. (In terms of $T$ the weight is $(2!)^nn!$; the products are the same.) The nonzero terms are:
+\begin{center}
+\begin{tabular}{ccccc}
+\toprule
+$(M,n)$ & $Q_{M,n}$ & $w_2(n)$ & term & orbits in Table~\ref{tab:ex-orbits}\\
+\midrule
+$(0,3)$ & $[-6]$ & $4/3$ & $\tfrac43\cdot36\cdot1=48$ & $(2,2,2)$\\
+$(1,0)$ & $\begin{psmallmatrix}1\\0\end{psmallmatrix}$ & $1$ & $72$ & $(3,3,0)$\\
+$(1,1)$ & $\begin{psmallmatrix}1&0\\0&2\end{psmallmatrix}$ & $2$ & $2\,(24+4\cdot6)=96$ & $(4,2,0)$, $(3,2,1)$\\
+$(2,0)$ & $[1\ \ 0]$ & $1$ & $24\cdot2=48$ & $(4,1,1)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The total is again $264$. The folding resolves the sum one level further: the term $(M,n)$ collects exactly the orbits with $M$ particles in orbitals $\{0,1\}$ and $n$ in orbital~2.
+
+\subsection{Arithmetic and checks}
+\begin{itemize}
+\item \emph{Primes.} $b_3=\log_2 6!+3\log_2 4!+4\approx27.2$, so one 31-bit prime would suffice. The driver uses $1+2=3$ primes, and every residue is $1584$.
+\item \emph{CRT.} The reconstruction without the last two primes agrees.
+\item \emph{Divisibility.} The $\Gamma=2$ value $3!\,\prod_{k=1}^{2}k^{3-k}=12$ divides $1584$, with quotient $G(\Gamma=4)/G(\Gamma=2)=132$.
+\end{itemize}
+
+\begin{thebibliography}{99}
+\bibitem{rankpaper} T.~D.~Andersen, \emph{The orbital Schmidt rank of the bosonic Laughlin state $\prod_{i<j}(z_i-z_j)^2$}, companion note (2026).
+\bibitem{Macdonald} I.~G.~Macdonald, \emph{Symmetric Functions and Hall Polynomials}, 2nd ed., Oxford University Press, 1995. Cited by chapter, equation number and printed page.
+\bibitem{TF1999} G.~T\'ellez and P.~J.~Forrester, Exact finite-size study of the 2D OCP at $\Gamma=4$ and $\Gamma=6$, J.~Stat.~Phys.\ \textbf{97}, 489--521 (1999), doi:10.1023/A:1004654923170, arXiv:cond-mat/9904388.
+\bibitem{TF2012} G.~T\'ellez and P.~J.~Forrester, Expanded Vandermonde powers and sum rules for the two-dimensional one-component plasma, J.~Stat.~Phys.\ (2012), doi:10.1007/s10955-012-0551-5, arXiv:1204.6003.
+\bibitem{Ginibre1965} J.~Ginibre, Statistical ensembles of complex, quaternion, and real matrices, J.~Math.~Phys.\ \textbf{6}, 440 (1965).
+\bibitem{Jancovici1981} B.~Jancovici, Exact results for the two-dimensional one-component plasma, Phys.~Rev.~Lett.\ \textbf{46}, 386 (1981).
+\bibitem{Dyson1962} F.~J.~Dyson, Statistical theory of the energy levels of complex systems.~I, J.~Math.~Phys.\ \textbf{3}, 140--156 (1962).
+\bibitem{Gunson1962} J.~Gunson, Proof of a conjecture by Dyson in the statistical theory of energy levels, J.~Math.~Phys.\ \textbf{3}, 752 (1962).
+\bibitem{Wilson1962} K.~G.~Wilson, Proof of a conjecture by Dyson, J.~Math.~Phys.\ \textbf{3}, 1040 (1962).
+\bibitem{Good1970} I.~J.~Good, Short proof of a conjecture by Dyson, J.~Math.~Phys.\ \textbf{11}, 1884 (1970), doi:10.1063/1.1665339.
+\bibitem{BrualdiSchneider} R.~A.~Brualdi and H.~Schneider, Determinantal identities: Gauss, Schur, Cauchy, Sylvester, Kronecker, Jacobi, Binet, Laplace, Muir, and Cayley, Linear Algebra Appl.\ \textbf{52/53}, 769--791 (1983); §5 ``Binet, Cauchy, and Laplace'', p.~775.
+\bibitem{BrentZimmermann} R.~P.~Brent and P.~Zimmermann, \emph{Modern Computer Arithmetic}, Cambridge University Press, 2010; §2.7 ``Chinese remainder theorem'' (arXiv:1004.4710).
+\bibitem{Saad} Y.~Saad, \emph{Iterative Methods for Sparse Linear Systems}, 2nd ed., SIAM, 2003; §3.4 ``Storage schemes'' (p.~84 in the 1st ed., PWS, 1996).
+\bibitem{Schollwock2011} U.~Schollw\"ock, The density-matrix renormalization group in the age of matrix product states, Ann.~Phys.\ \textbf{326}, 96--192 (2011); §4.2 ``Overlaps, expectation values and matrix elements''.
+\bibitem{ZM} M.~P.~Zaletel and R.~S.~K.~Mong, Exact matrix product states for quantum Hall wave functions, Phys.\ Rev.\ B \textbf{86}, 245305 (2012), doi:10.1103/PhysRevB.86.245305, arXiv:1208.4862. Page numbers are the printed article numbers 245305-1 to 245305-14.
+\bibitem{EPRB} B.~Estienne, Z.~Papi\'c, N.~Regnault and B.~A.~Bernevig, Matrix product states for trial quantum Hall states, Phys.\ Rev.\ B \textbf{87}, 161112(R) (2013), doi:10.1103/PhysRevB.87.161112, arXiv:1211.3353. Page numbers refer to arXiv v2 (``published version'', 5 pages).
+\bibitem{Penrose1971} R.~Penrose, Applications of negative dimensional tensors, in \emph{Combinatorial Mathematics and its Applications}, ed.\ D.~J.~A.~Welsh, Academic Press, 1971, pp.~221--244.
+\bibitem{Orus2014} R.~Or\'us, A practical introduction to tensor networks: matrix product states and projected entangled pair states, Ann.\ Phys.\ \textbf{349}, 117--158 (2014), arXiv:1306.2164. Section, figure and page numbers refer to the arXiv version.
+\bibitem{HZS2007} M.~Haque, O.~Zozulya and K.~Schoutens, Entanglement entropy in fermionic Laughlin states, Phys.\ Rev.\ Lett.\ \textbf{98}, 060401 (2007), arXiv:cond-mat/0609263.
+\bibitem{LiHaldane2008} H.~Li and F.~D.~M.~Haldane, Entanglement spectrum as a generalization of entanglement entropy: identification of topological order in non-Abelian fractional quantum Hall effect states, Phys.\ Rev.\ Lett.\ \textbf{101}, 010504 (2008), arXiv:0805.0332.
+\bibitem{SRB2011} A.~Sterdyniak, N.~Regnault and B.~A.~Bernevig, Extracting excitations from model state entanglement, Phys.\ Rev.\ Lett.\ \textbf{106}, 100405 (2011), arXiv:1006.5435.
+\bibitem{BH2008} B.~A.~Bernevig and F.~D.~M.~Haldane, Model fractional quantum Hall states and Jack polynomials, Phys.\ Rev.\ Lett.\ \textbf{100}, 246802 (2008), arXiv:0707.3637.
+\bibitem{jax} J.~Bradbury et al., JAX: composable transformations of Python+NumPy programs, \texttt{http://github.com/jax-ml/jax} (version 0.12.1 used here).
+\bibitem{lrcalc} A.~S.~Buch, \emph{Littlewood--Richardson Calculator}, version 2.1, \url{https://sites.math.rutgers.edu/~asbuch/lrcalc/}; Python bindings \texttt{lrcalc} 2.1 (PyPI). The v6 builder calls the C function \texttt{schur\_coprod} of the bundled \texttt{liblrcalc} directly.
+\bibitem{flint} The FLINT team, \emph{FLINT: Fast Library for Number Theory}, \url{https://flintlib.org}; Python bindings \texttt{python-flint}.
+\bibitem{numpy} C.~R.~Harris \emph{et al.}, Array programming with NumPy, Nature \textbf{585}, 357--362 (2020).
+\bibitem{scipy} P.~Virtanen \emph{et al.}, SciPy~1.0: fundamental algorithms for scientific computing in Python, Nature Methods \textbf{17}, 261--272 (2020).
+\bibitem{lean4} L.~de Moura and S.~Ullrich, The Lean~4 theorem prover and programming language, in \emph{Automated Deduction -- CADE~28}, LNCS 12699, pp.~625--635, Springer (2021).
+\bibitem{mathlib} The mathlib Community, The Lean mathematical library, in \emph{Proc.\ CPP 2020}, ACM (2020), doi:10.1145/3372885.3373830.
+\end{thebibliography}
+\end{document}

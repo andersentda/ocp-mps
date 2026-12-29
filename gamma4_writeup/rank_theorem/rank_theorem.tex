@@ -1,0 +1,468 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tikz}
+\input{figs/tnstyle.tex}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\BB}{\mathcal{B}}
+\newcommand{\sig}{\sigma}
+\newcommand{\ip}[2]{\langle #1,#2\rangle_{(2)}}
+\DeclareMathOperator{\rank}{rank}
+
+\title{The orbital Schmidt rank of the bosonic Laughlin state $\prod_{i<j}(z_i-z_j)^2$}
+\author{Timothy D.\ Andersen}
+\date{December 2026}
+
+\emergencystretch=3em
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We determine the exact orbital Schmidt rank of the bosonic $\nu=1/2$ Laughlin state
+$\psi_N=\prod_{i<j}(z_i-z_j)^2$ for every particle number $N$.
+For a cut after $l\le N-1$ of the $2N-1$ orbitals, the sector with $M$ particles on the
+left has Schmidt rank exactly $\binom{l}{M}$, so the total rank is $2^{\min(l,\,2N-1-l)}$.
+The momentum-resolved counts are the coefficients of the Gaussian binomial $\binom{l}{M}_q$.
+This is the $m=2$ case of the counting conjectured by Hermanns, Chandran, Regnault and Bernevig
+on numerical evidence.
+The proof gives both Schmidt bases explicitly.
+The upper bound comes from Littlewood--Richardson expansions of products of alternants.
+For the lower bound, the coupling matrix between the two bases turns out to be a
+signed Gram matrix of Schur functions under a positive-definite form, and that matrix contains a
+nonsingular principal block exactly when $l\le N-1$.
+\end{abstract}
+
+\section{Statement}
+
+Let $\psi_N(z_1,\dots,z_N)=\prod_{i<j}(z_i-z_j)^2=\sum_\lambda c_\lambda\, m_\lambda$, where
+$m_\lambda$ are the monomial symmetric polynomials. Every variable occurs with degree at most
+$2N-2$, so there are $L=2N-1$ orbitals $0,\dots,2N-2$.
+Up to orbital normalisations, $\psi_N$ is the bosonic Laughlin state at $\nu=1/2$.
+Its squared norm with the weight $e^{-|z|^2}$ is the partition function of the two-dimensional
+one-component plasma at $\Gamma=4$~\cite[eqs.~(2.4)--(2.7)]{TF1999}.
+
+Fix a cut $1\le l\le L-1$ and a particle number $0\le M\le N$.
+Write $x=(x_1,\dots,x_M)$ and $y=(y_1,\dots,y_{N-M})$.
+For a polynomial $f$, let $P_n f$ keep the monomials whose exponents are all $<n$,
+and let $Q_n f$ keep those whose exponents are all $\ge n$. Define
+\[
+  \psi_{l,M}(x;y)=(P_l^{x}\otimes Q_l^{y})\,\psi_N(x_1,\dots,x_M,y_1,\dots,y_{N-M}).
+\]
+Since $\psi_{l,M}=\sum_{\alpha,\beta}c_{\alpha\cup\beta}\,m_\alpha(x)\,m_\beta(y)$, its rank as an
+element of $\Q[x]^{S_M}\otimes\Q[y]^{S_{N-M}}$ equals the rank of the matrix
+$(c_{\alpha\cup\beta})_{\alpha,\beta}$. Here $\alpha$ runs over occupations of $M$ particles in
+orbitals $<l$, and $\beta$ over occupations of $N-M$ particles in orbitals $\ge l$.
+Positive orbital normalisations and symmetrisation factors only rescale rows and columns. So this
+matrix rank is the Schmidt rank (the number of nonzero Schmidt coefficients~\cite[Theorem~2.7, §2.5]{NC}) of the sector-$M$ component in the orbital cut.
+We denote it $r_{l,M}$.
+
+\begin{theorem}\label{thm:main}
+Let $1\le l\le N-1$. Then $r_{l,M}=\binom{l}{M}$ for $0\le M\le l$, and $r_{l,M}=0$ for $M>l$.
+Since $\prod_iz_i^{2N-2}\psi_N(1/z)=\psi_N(z)$ (because $\prod_iz_i^{N-1}\Delta(1/z)=\pm\Delta(z)$), we have $c_\lambda=c_{(2N-2)-\lambda}$. It follows that $r_{l,M}=r_{L-l,\,N-M}$, and the total
+Schmidt rank at cut $l$ is $2^{\min(l,\,L-l)}$.
+\end{theorem}
+
+\begin{corollary}
+The minimal bond dimension of an exact matrix-product representation of $\psi_N$ in the orbital
+basis is $2^{N-1}$. This uses the fact that the minimal bond dimension across a cut equals the Schmidt rank across that cut~\cite{Vidal2003},~\cite[§4.1]{Schollwock2011}. Within each sector, the number of Schmidt vectors with left degree
+$M(M-1)+d$ is the coefficient of $q^d$ in $\binom{l}{M}_q$.
+\end{corollary}
+
+\section{Preliminaries}
+
+\paragraph{Sets and partitions.}
+Let $S=\{s_1<\dots<s_k\}\subseteq[0,n)$. Its \emph{partition} is
+$\sig(S)=(s_k-(k-1),\dots,s_2-1,s_1)$. The map $S\mapsto\sig(S)$ is a bijection from $k$-subsets
+of $[0,n)$ to partitions in the box $\BB(k,n-k)$ with $k$ rows and $n-k$ columns.
+Its inverse is $\lambda\mapsto\lambda+\delta_k:=\{\lambda_i+k-i\}_{i=1}^k$. This is the usual encoding of partitions in a box~\cite[Ch.~I, §1, p.~3]{Macdonald}.
+We write $|\lambda|$ for the size of $\lambda$ and $\lambda'$ for its conjugate.
+
+\paragraph{Alternants.}
+Let $a_S(x)=\det(x_j^{s_i})_{i,j=1}^k$ and $\delta_k=\{0,\dots,k-1\}$. Then $s_\lambda=a_{\lambda+\delta_k}/a_{\delta_k}$
+is the Schur polynomial in $k$ variables~\cite[Ch.~I, eq.~(3.1), p.~40]{Macdonald}, and $\psi_N=a_{\delta_N}^2$.
+
+\paragraph{Littlewood--Richardson coefficients.}
+These are defined by $s_\alpha s_\beta=\sum_\nu c^\nu_{\alpha\beta}s_\nu$, equivalently $c^\nu_{\alpha\beta}=\langle s_\nu,s_\alpha s_\beta\rangle=\langle s_{\nu/\alpha},s_\beta\rangle$~\cite[Ch.~I, eqs.~(5.1)--(5.3), p.~70]{Macdonald}. Their combinatorial description is the Littlewood--Richardson rule~\cite[Ch.~I, eq.~(9.2), p.~143]{Macdonald}. We use the following standard facts:
+\begin{itemize}
+\item[(LR1)] $c^\nu_{\alpha\beta}\ne0$ implies $|\nu|=|\alpha|+|\beta|$ and $\alpha,\beta\subseteq\nu$.
+  \begin{itemize}
+  \item The first part holds by homogeneity.
+  \item For the second, $s_{\nu/\alpha}=0$ unless $\alpha\subseteq\nu$~\cite[Ch.~I, eq.~(5.7), p.~71]{Macdonald}, and $c^\nu_{\alpha\beta}=c^\nu_{\beta\alpha}$.
+  \end{itemize}
+\item[(LR2)] $c^\nu_{\alpha\varnothing}=\delta_{\alpha\nu}$, since $s_\varnothing=1$ and the $s_\nu$ are orthonormal~\cite[Ch.~I, eq.~(4.8), p.~64]{Macdonald}.
+\item[(LR3)] $c^{\nu'}_{\alpha'\beta'}=c^\nu_{\alpha\beta}$. Indeed,
+  \begin{itemize}
+  \item $\omega s_\beta=s_{\beta'}$~\cite[Ch.~I, eq.~(3.8), p.~42]{Macdonald};
+  \item $\omega s_{\nu/\alpha}=s_{\nu'/\alpha'}$~\cite[Ch.~I, eq.~(5.6), p.~71]{Macdonald};
+  \item $\omega$ is an isometry~\cite[Ch.~I, eq.~(4.10), p.~64]{Macdonald}.
+  \end{itemize}
+  Hence $c^\nu_{\alpha\beta}=\langle s_{\nu/\alpha},s_\beta\rangle=\langle s_{\nu'/\alpha'},s_{\beta'}\rangle=c^{\nu'}_{\alpha'\beta'}$.
+\end{itemize}
+In $k$ variables, $s_\nu=0$ when $\ell(\nu)>k$. Multiplying the product rule by $a_{\delta_k}^2$ gives, for $k$-sets $A,B$,
+\begin{equation}\label{eq:LR}
+  a_A\,a_B=a_{\delta_k}\sum_{\ell(\nu)\le k}c^{\nu}_{\sig(A)\sig(B)}\,a_{\nu+\delta_k}.
+\end{equation}
+
+\begin{lemma}[Truncation]\label{lem:trunc}
+If $K\not\subseteq[0,n)$, then $P_n(a_{\delta_k}a_K)=0$.
+\end{lemma}
+\begin{proof}
+Each monomial of $a_{\delta_k}a_K$ is $\prod_j x_j^{\kappa_{\pi(j)}+\rho(j)}$, with $\pi,\rho$ permutations
+and $\rho(j)\ge0$. The variable that receives $\max K$ therefore has exponent $\ge\max K\ge n$.
+\end{proof}
+
+\begin{lemma}[Laplace]\label{lem:laplace}
+$a_{\delta_N}(x,y)=\varepsilon_0\sum_{A}(-1)^{|\sig(A)|}\,a_A(x)\,a_{A^c}(y)$, where the sum runs over
+$A\subseteq[0,N)$ with $|A|=M$, the complement $A^c$ is taken in $[0,N)$, and $\varepsilon_0=\pm1$ depends only
+on $N$ and $M$.
+\end{lemma}
+\begin{proof}
+This is the generalised Laplace expansion (by complementary minors) of $\det(z_j^{i})$ along the $M$ columns belonging to $x$; see~\cite[§5, p.~775]{BrualdiSchneider}.
+The sign is $(-1)^{\sum_{a\in A}(a+1)+\sum_{j\le M}j}$, and $\sum A=|\sig(A)|+\binom M2$.
+\end{proof}
+
+\begin{lemma}[Complement and conjugation]\label{lem:conj}
+Let $A\subseteq[0,N)$ with $|A|=M$, and set $A^\ast:=(N-1)-A^c$. Then $|A^\ast|=N-M$ and $\sig(A^\ast)=\sig(A)'$.
+\end{lemma}
+The key step below, that $\{\lambda_i+\cdot-i\}$ and $\{\cdot-1+j-\lambda'_j\}$ partition an interval, is a form of~\cite[Ch.~I, eq.~(1.7), p.~3]{Macdonald}. We include a proof because the indexing conventions differ.
+\begin{proof}
+Let $\lambda=\sig(A)\subseteq\BB(M,N-M)$, so that $A=\{a_i=\lambda_i+M-i\}_{i\le M}$. Put
+$b_j=M-1+j-\lambda'_j$ for $1\le j\le N-M$.
+\begin{itemize}
+\item All $a_i$ and $b_j$ lie in $[0,N-1]$. The $a_i$ are strictly decreasing and the $b_j$ strictly increasing.
+\item Suppose $a_i=b_j$, that is, $\lambda_i-j=i-1-\lambda'_j$.
+  \begin{itemize}
+  \item If $j\le\lambda_i$, the cell $(i,j)$ lies in $\lambda$, so $\lambda'_j\ge i$ and the right side is $<0\le$ the left side.
+  \item If $j>\lambda_i$, then $\lambda'_j\le i-1$, so the right side is $\ge0>$ the left side.
+  \end{itemize}
+  Both cases are impossible.
+\item Hence the $N$ numbers $a_i, b_j$ are distinct, so $A^c=\{b_j\}$.
+\item Then $N-1-b_j=\lambda'_j+(N-M)-j$, so $A^\ast=\lambda'+\delta_{N-M}$.\qedhere
+\end{itemize}
+\end{proof}
+
+\paragraph{Mirror map.}
+For $h\in\Q[y]$ of degree $\le 2N-2$ in each variable, put $\iota h(y)=\prod_jy_j^{2N-2}\,h(1/y)$.
+\begin{itemize}
+\item $\iota$ is an injective linear map, and $\iota\circ Q_l=P_{l'}\circ\iota$ with $l'=L-l=2N-1-l$.
+\item If $f,g$ have degree $\le N-1$ in each variable, then $\iota(fg)=\iota'(f)\,\iota'(g)$, where $\iota' f=\prod_jy_j^{N-1}f(1/y)$.
+\item For $K\subseteq[0,N)$ with $|K|=k$, reversing the rows of the determinant gives $\iota' a_K=(-1)^{\binom k2}a_{(N-1)-K}$.
+\end{itemize}
+
+\section{The explicit bases and their independence}
+
+For $S\subseteq[0,n)$ with $|S|=k$, define
+\[
+  L^{(n)}_S=P_n\bigl(a_{\delta_k}\,a_S\bigr).
+\]
+
+\begin{lemma}[Anti-aligned pairing]\label{lem:pair}
+Let $s_1<\dots<s_k$ and $b_1<\dots<b_k$ be integers. For a permutation $\varphi$, set
+$\Phi(\varphi)=\sum_i(s_i+b_{\varphi(i)})^2$. Then $\Phi$ has a unique minimiser, the reversal
+$\varphi_0(i)=k+1-i$.
+\end{lemma}
+This is a strict form of the rearrangement inequality~\cite[Theorem~368, p.~261]{HLP}; the short proof below gives the uniqueness we need.
+\begin{proof}
+$\Phi(\varphi)=\sum s_i^2+\sum b_i^2+2\sum_i s_ib_{\varphi(i)}$.
+Suppose $\varphi$ has $i<j$ with $\varphi(i)<\varphi(j)$. Exchanging $\varphi(i)$ and $\varphi(j)$ changes
+$\sum s_ib_{\varphi(i)}$ by $-(s_j-s_i)(b_{\varphi(j)}-b_{\varphi(i)})<0$.
+So a minimiser has no such pair, which means it is the reversal.
+\end{proof}
+
+\begin{proposition}[Independence]\label{prop:indep}
+For all $n$ and $k$, the polynomials $L^{(n)}_S$, with $S\subseteq[0,n)$ and $|S|=k$, are linearly independent.
+\end{proposition}
+\begin{proof}
+\emph{The distinguished monomial.} Let $e(S)=(s_i+k-i)_{i=1}^k$, which pairs $s_i$ with
+$k-i\in\delta_k$ (the anti-aligned pairing).
+\begin{itemize}
+\item $e(S)$ is weakly increasing, because $s_{i+1}+k-i-1\ge s_i+k-i$.
+\item $S\mapsto e(S)$ is injective, since $s_i=e_i-k+i$.
+\item $e_i\le n-1$, because $s_i\le n-1-(k-i)$. So the monomial $x^{e(S)}$ survives $P_n$.
+\end{itemize}
+
+\emph{Which basis elements can contain it.} The monomials of $a_{\delta_k}a_{S'}$ are
+$x^{(s'_{\pi(j)}+\rho(j))_j}$, one for each matching of $S'$ with $\delta_k$ and each assignment to variables.
+By Lemma~\ref{lem:pair}, every such exponent vector $v$ satisfies $\sum v_j^2\ge\sum e(S')_j^2$.
+Equality holds only for the anti-aligned matching, in which case $v$ is a rearrangement of $e(S')$.
+Hence, writing $\Phi(S)=\sum e(S)_j^2$:
+\[
+  [x^{e(S)}]\,L_{S'}\ne0\quad\Longrightarrow\quad S'=S\ \text{ or }\ \Phi(S')<\Phi(S).
+\]
+
+\emph{The diagonal coefficient.} Only the anti-aligned matching contributes to $[x^{e(S)}]L_S$.
+The pairs with equal sums can be assigned to the variables in $\prod_v m_v!$ ways, where $m_v$ is the
+multiplicity of $v$ in $e(S)$. Each assignment carries the same sign $\operatorname{sgn}(\varphi_0)$.
+So $[x^{e(S)}]L_S=\pm\prod_v m_v!\ne0$.
+
+\emph{Conclusion.} Suppose $\sum_{S'}\gamma_{S'}L_{S'}=0$ with not all $\gamma_{S'}$ zero. Choose $S$ in the
+support that minimises $\Phi$. Taking the coefficient of $x^{e(S)}$ gives $\gamma_S\,[x^{e(S)}]L_S=0$,
+which is a contradiction.
+\end{proof}
+
+\section{Factorisation of the sector state}
+
+\begin{proposition}\label{prop:fact}
+There is a sign $\varepsilon=\pm1$, independent of $S$ and $T$, such that
+\[
+  (1\otimes\iota)\,\psi_{l,M}=\varepsilon\sum_{S,T}K[S,T]\;L^{(l)}_S(x)\,L^{(l')}_T(y),
+\]
+with $S\subseteq[0,l)$, $|S|=M$, $T\subseteq[0,l')$, $|T|=N-M$, and
+\[
+  K[S,T]=\sum_{A,B}(-1)^{|\sig(A)|+|\sig(B)|}\;c^{\sig(S)}_{\sig(A)\,\sig(B)}\;c^{\sig(T)}_{\sig(A)'\,\sig(B)'} .
+\]
+The sum runs over $M$-subsets $A,B\subseteq[0,N)$.
+\end{proposition}
+\begin{proof}
+\emph{Expand.} Square Lemma~\ref{lem:laplace} to get
+$\psi_N=\sum_{A,B}(-1)^{|\sig(A)|+|\sig(B)|}\,(a_Aa_B)(x)\,(a_{A^c}a_{B^c})(y)$.
+
+\emph{Project.} The projection $P_l\otimes Q_l$ acts factor by factor.
+
+\emph{Left factor.} By \eqref{eq:LR} and Lemma~\ref{lem:trunc},
+$P_l(a_Aa_B)=\sum_Sc^{\sig(S)}_{\sig(A)\sig(B)}L^{(l)}_S$.
+
+\emph{Right factor.} Apply the mirror map and Lemma~\ref{lem:conj}:
+$\iota Q_l(a_{A^c}a_{B^c})=P_{l'}\bigl(\iota'a_{A^c}\cdot\iota'a_{B^c}\bigr)=P_{l'}(a_{A^\ast}a_{B^\ast})$.
+The two signs $(-1)^{\binom{N-M}2}$ cancel. Then \eqref{eq:LR} in $N-M$ variables and
+Lemma~\ref{lem:trunc} give $\sum_Tc^{\sig(T)}_{\sig(A)'\sig(B)'}L^{(l')}_T$.
+\end{proof}
+
+\section{The coupling matrix is a signed Gram matrix}\label{sec:gram}
+
+On the ring of symmetric functions, define the bilinear form
+\[
+  \ip fg=\sum_{\alpha,\beta}\langle f,s_\alpha s_\beta\rangle\,\langle g,s_\alpha s_\beta\rangle ,
+\]
+where $\langle\,,\rangle$ is the Hall inner product~\cite[Ch.~I, §4]{Macdonald}. Thus
+$\ip{s_\sig}{s_\rho}=\sum_{\alpha,\beta}c^\sig_{\alpha\beta}c^\rho_{\alpha\beta}$.
+Equivalently, $\ip fg=\langle f(x,y),g(x,y)\rangle_{\Lambda\otimes\Lambda}$, by the expansion $s_\lambda(x,y)=\sum_\mu s_{\lambda/\mu}(x)s_\mu(y)$~\cite[Ch.~I, eq.~(5.9), p.~72]{Macdonald}. In the power-sum basis this is
+$\ip{p_\mu}{p_\nu}=\delta_{\mu\nu}z_\mu2^{\ell(\mu)}$, which follows from $\langle p_\mu,p_\nu\rangle=\delta_{\mu\nu}z_\mu$~\cite[Ch.~I, eq.~(4.7), p.~64]{Macdonald} and $p_r(x,y)=p_r(x)+p_r(y)$. Here $z_\mu=\prod_i i^{m_i}m_i!$~\cite[Ch.~I, p.~24, before (2.14)]{Macdonald}.
+
+\begin{lemma}\label{lem:gram}
+For any finite set $\Sigma$ of distinct partitions, the matrix $G=(\ip{s_\sig}{s_{\sig'}})_{\sig,\sig'\in\Sigma}$
+is positive definite. In particular, it is nonsingular.
+\end{lemma}
+This is an instance of the fact that a Gram matrix is positive definite if and only if the vectors are linearly independent~\cite[Theorem~7.2.10, p.~441]{HJ}. The proof below exhibits the independence directly.
+\begin{proof}
+Let $v_\sig=(c^\sig_{\alpha\beta})_{\alpha,\beta}$; these vectors have finite support.
+By (LR2), the $(\sig'',\varnothing)$ coordinate of $v_\sig$ is $\delta_{\sig\sig''}$.
+Hence, for any real vector $\xi\ne0$,
+\[
+  \xi^{\mathsf T}G\xi=\Bigl\|\sum_\sig\xi_\sig v_\sig\Bigr\|^2\ \ge\ \sum_{\sig}\xi_\sig^2>0. \qedhere
+\]
+\end{proof}
+
+\begin{proposition}\label{prop:K}
+Let $l\le N$. Write $\sig=\sig(S)$ and $\tau=\sig(T)$. Then
+\[
+  K[S,T]=(-1)^{|\sig|}\,\ip{s_\sig}{s_{\tau'}}.
+\]
+\end{proposition}
+\begin{proof}
+By (LR3), $c^{\tau}_{\alpha'\beta'}=c^{\tau'}_{\alpha\beta}$. By (LR1), every nonzero term has
+$|\alpha|+|\beta|=|\sig|$, so the sign is $(-1)^{|\sig|}$.
+
+The sum in Proposition~\ref{prop:fact} runs over $\alpha=\sig(A)$ and $\beta=\sig(B)$ in $\BB(M,N-M)$.
+By (LR1), the nonzero terms have $\alpha,\beta\subseteq\sig$. Moreover
+$\sig\subseteq\BB(M,l-M)\subseteq\BB(M,N-M)$, since $l\le N$. So the box restriction removes no
+nonzero term, and the sum is the full sum defining $\ip{\cdot}{\cdot}$.
+\end{proof}
+
+\section{Proof of Theorem~\ref{thm:main}}
+
+\emph{Indexing.} By Proposition~\ref{prop:fact}, the rows of $K$ are indexed by $\sig\in\BB(M,l-M)$, which gives
+$\binom lM$ rows. The columns are indexed by $\tau\in\BB(N-M,\,l'-N+M)=\BB(N-M,\,N-1-l+M)$.
+If $M>l$ there are no rows, and $\psi_{l,M}=0$.
+
+\emph{Embedding the rows into the columns.} For $l\le N-1$ we have $l-M\le N-M$ and $M\le N-1-l+M$.
+Hence $\sig'\in\BB(l-M,M)\subseteq\BB(N-M,N-1-l+M)$, so every row label $\sig$ determines a
+column $\tau(\sig):=\sig'$, and distinct $\sig$ give distinct columns.
+
+\emph{A nonsingular block.} By Proposition~\ref{prop:K}, the square block
+$\bigl(K[\sig,\tau(\sig'')]\bigr)_{\sig,\sig''}$ equals $D\,G$, where $D=\operatorname{diag}((-1)^{|\sig|})$
+and $G$ is the Gram matrix of Lemma~\ref{lem:gram}. It is nonsingular. Therefore
+$\binom lM\le\rank K\le\#\text{rows}=\binom lM$.
+
+\emph{From $K$ to $\psi_{l,M}$.} By Proposition~\ref{prop:indep}, both families $\{L^{(l)}_S\}$ and
+$\{L^{(l')}_T\}$ are linearly independent, and $\iota$ is injective. Proposition~\ref{prop:fact} then gives
+$r_{l,M}=\rank\psi_{l,M}=\rank K=\binom lM$.
+
+\emph{The other half and the total.} The mirror statement follows from
+$\prod_iz_i^{2N-2}\psi_N(1/z)=\psi_N(z)$. Summing over $M$ gives $2^l$.
+
+\emph{Momentum resolution.} Each $L^{(l)}_S$ is homogeneous of degree $|\sig(S)|+M(M-1)$, and $K$ is
+block-diagonal in $|\sig|=|\tau|$. So the degree-$d$ part of $\psi_{l,M}$ has rank
+$\#\{\sig\in\BB(M,l-M):|\sig|=d\}=[q^d]\binom lM_q$. \qed
+
+\section{Relation to conformal-field-theory matrix-product states}\label{sec:cft}
+
+\paragraph{The CFT construction.} Zaletel and Mong~\cite{ZM} and Estienne, Papi\'c, Regnault and Bernevig~\cite{EPRB} write the Laughlin state at $\nu=1/q$ as an orbital matrix-product state whose auxiliary space is the Fock space of a chiral $U(1)$ boson. The relevant parts are:
+\begin{itemize}
+\item the state as a CFT correlator~\cite[Eq.~(6), p.~245305-3]{ZM}, \cite[Eq.~(1), p.~1]{EPRB};
+\item the electron operator $\mathcal V(w)={:}e^{i\sqrt q\,\phi(w)}{:}$~\cite[Eq.~(18a), p.~245305-4]{ZM};
+\item its zero mode $\hat{\mathcal V}_0=\oint\frac{dw}{2\pi i}w^{-1}\mathcal V(w)$~\cite[after Eq.~(12), p.~245305-4]{ZM}, \cite[Eq.~(3), p.~2]{EPRB};
+\item the site matrices $B^m\propto(\hat{\mathcal V}_0)^m/\sqrt{m!}$ with zero-mode factors~\cite[Eq.~(17), p.~245305-4]{ZM}, \cite[p.~2, unnumbered, after Eq.~(6)]{EPRB};
+\item on the plane, the site-dependent normalisation $B^{m_i}[i]=B^{m_i}/\mathcal N(i)$, with $\mathcal N(i)$ the norm of the orbital $z^i$~\cite[p.~4]{EPRB}.
+\end{itemize}
+We use the conventions of~\cite[p.~2]{EPRB}:
+\begin{itemize}
+\item the mode expansion $\phi(w)=\phi_0-ia_0\log w+i\sum_{n\ne0}\tfrac1n a_nw^{-n}$~\cite[Eq.~(5)]{EPRB};
+\item the commutators $[a_n,a_m]=n\,\delta_{n+m,0}$ and $[a_m,{:}e^{i\beta\phi(z)}{:}]=\beta z^m\,{:}e^{i\beta\phi(z)}{:}$, stated with Eq.~(5);
+\item the states $|Q,\mu\rangle=\prod_ja_{-\mu_j}|Q\rangle$~\cite[Eq.~(6)]{EPRB};
+\item the norm $\langle Q,\mu|Q',\mu'\rangle=z_\mu\,\delta_{QQ'}\delta_{\mu\mu'}$~\cite[Eq.~(7)]{EPRB}.
+\end{itemize}
+Here $\beta=\sqrt q$. Zaletel and Mong normalise the oscillators differently~\cite[Eq.~(A1), p.~245305-10]{ZM}; the two conventions differ by $a_n\mapsto\sqrt{|n|}\,a_n$. Our case is $q=2$, $\psi_N=\Delta^2$.
+
+\paragraph{An isometry.} Let $\langle\,,\rangle_q$ be the bilinear form on $\Lambda_\Q$ with $\langle p_\mu,p_\nu\rangle_q=\delta_{\mu\nu}z_\mu q^{\ell(\mu)}$. This is Macdonald's $\alpha$-scalar product at $\alpha=q$~\cite[Ch.~VI, §10, p.~377, unnumbered display (the $(q,t)\to(1,1)$ limit of Ch.~VI, eq.~(1.4))]{Macdonald}, and for $q=2$ it is the form $\ip{\,}{\,}$ of Section~\ref{sec:gram}. By~\cite[Eq.~(7)]{EPRB}, the linear map
+\[
+  J_Q:\ \Lambda_\Q\to\text{Fock}_Q,\qquad p_\mu\mapsto\beta^{\ell(\mu)}\,a_{-\mu}|Q\rangle ,
+\]
+satisfies $\langle J_Qf,J_Qg\rangle=\langle f,g\rangle_q$. Put $|\sig\rangle\!\rangle_Q:=J_Q\,s_\sig$. Then $\langle\!\langle\sig|\tau\rangle\!\rangle=\langle s_\sig,s_\tau\rangle_q$.
+
+\begin{lemma}\label{lem:vertex}
+Modulo zero-mode factors, which are scalars depending only on $M$ and the charge,
+\[
+  \mathcal V(z_M)\cdots\mathcal V(z_1)|0\rangle=\prod_{i<j}(z_i-z_j)^q\ \sum_{\sig}s_\sig(z_1,\dots,z_M)\,|\sig\rangle\!\rangle_{M\beta}.
+\]
+\end{lemma}
+\begin{proof}
+By~\cite[Eq.~(5)]{EPRB}, the oscillator part of ${:}e^{i\beta\phi(z)}{:}$ is $\exp\big(\beta\sum_{n>0}a_{-n}z^n/n\big)\exp\big(-\beta\sum_{n>0}a_nz^{-n}/n\big)$. This is consistent with the commutator $[a_m,\mathcal V(z)]=\beta z^m\mathcal V(z)$ quoted above. Moving every annihilation exponential to the right gives the factor $\prod_{i<j}(z_j-z_i)^{\beta^2}$; for $q=2$ the orientation is immaterial. What remains on the vacuum is
+\begin{align*}
+  \exp\Big(\beta\sum_{n>0}\frac{a_{-n}p_n(z)}{n}\Big)|0\rangle&=\sum_\mu\frac{\beta^{\ell(\mu)}p_\mu(z)}{z_\mu}\,a_{-\mu}|0\rangle
+  =J\Big(\sum_\mu\frac{p_\mu(z)\,p_\mu}{z_\mu}\Big)\\
+  &=J\Big(\sum_\sig s_\sig(z)\,s_\sig\Big)=\sum_\sig s_\sig(z)|\sig\rangle\!\rangle .
+\end{align*}
+The third equality holds because both kernels equal $\prod_{i,j}(1-z_iy_j)^{-1}$: the power-sum expansion is~\cite[Ch.~I, eq.~(4.1), p.~62]{Macdonald}, and the Schur expansion is~\cite[Ch.~I, eq.~(4.3), p.~63]{Macdonald}. Equivalently, $\sum_bb(z)\,b^\ast$ is the same for every pair of dual bases~\cite[Ch.~I, eq.~(4.6), p.~63]{Macdonald}.
+\end{proof}
+
+\begin{proposition}[CFT form of the left Schmidt basis]\label{prop:cft}
+Let $l\ge1$ and $0\le M\le l$. In the orbital MPS of~\cite{ZM,EPRB} for $q=2$, the left state after orbitals $0,\dots,l-1$ with $M$ particles is, up to a nonzero scalar,
+\[
+  \sum_{\sig}P_l\big(\Delta_M^2\,s_\sig\big)\,|\sig\rangle\!\rangle=\sum_{S\subseteq[0,l),\ |S|=M}L^{(l)}_S\;|\sig(S)\rangle\!\rangle .
+\]
+Consequently:
+\begin{enumerate}
+\item Only the $\binom lM$ Fock states $|\sig\rangle\!\rangle$ with $\sig\in\BB(M,l-M)$ occur. Their coefficient functions $L^{(l)}_S$ are linearly independent (Proposition~\ref{prop:indep}), so for $l\le N-1$ this is a minimal exact bond space.
+\item The coupling of Proposition~\ref{prop:K} is the Fock pairing of these states: $K[S,T]=(-1)^{|\sig|}\langle\!\langle\sig|\tau'\rangle\!\rangle$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+The left state for an occupation pattern of orbitals $<l$ is the coefficient of the corresponding monomial in $\mathcal V(z_M)\cdots\mathcal V(z_1)|0\rangle$. This is the content of~\cite[Eq.~(2), p.~2]{EPRB} and~\cite[Eqs.~(10)--(12), pp.~245305-3--4]{ZM}. Collecting those monomials is the projection $P_l$. By Lemma~\ref{lem:vertex}, the coefficient of $|\sig\rangle\!\rangle$ is $P_l(\Delta_M^2s_\sig)$, and $\Delta_M^2s_\sig=a_{\delta_M}a_{\sig+\delta_M}$~\cite[Ch.~I, eq.~(3.1), p.~40]{Macdonald}. There are two cases:
+\begin{itemize}
+\item If $\ell(\sig)>M$, then $s_\sig$ vanishes in $M$ variables.
+\item If $\sig_1>l-M$, then $\sig+\delta_M\not\subseteq[0,l)$, and the term vanishes by Lemma~\ref{lem:trunc}.
+\end{itemize}
+The remaining $\sig$ are exactly $\BB(M,l-M)$, and for them the coefficient is $L^{(l)}_{\sig+\delta_M}$ by definition. Item~2 is Proposition~\ref{prop:K} combined with the isometry $J$.
+\end{proof}
+
+Figure~\ref{fig:schmidt} draws Propositions~\ref{prop:fact}, \ref{prop:K} and~\ref{prop:cft} in tensor-network notation. This is Penrose's graphical notation~\cite{Penrose1971} as used for matrix-product states~\cite[§4.1, Figs.~5--7]{Orus2014}, \cite[§4.1, Fig.~6]{Schollwock2011}: shapes are tensors, lines are indices, and joining lines means summation. Double lines carry Fock-space indices.
+
+\begin{figure}[htbp]
+\centering
+\input{figs/fig_schmidt.tex}
+\caption{(a)~The factorisation of Proposition~\ref{prop:fact}. The left block is the family $L^{(l)}_S$, with one physical leg for each orbital $0,\dots,l-1$; the right block is the mirrored family $L^{(l')}_T$. They are joined through the coupling $K$ on the bond indices $\sigma=\sigma(S)$ and $\tau=\sigma(T)$. By Theorem~\ref{thm:main}, the bond carries exactly $\binom lM$ values for $l\le N-1$.
+(b)~The coupling itself (Propositions~\ref{prop:K} and~\ref{prop:cft}). Reading from left to right: the sign $D=\operatorname{diag}((-1)^{|\sigma|})$; the isometry $J$ of Section~\ref{sec:cft} into the boson Fock space; the Fock inner product (double line), which pulls back to $\langle\,,\rangle_{(2)}$; $J$ again; and the conjugation $\omega:\tau\mapsto\tau'$. Thus $K[S,T]=(-1)^{|\sigma|}\langle\!\langle\sigma|\tau'\rangle\!\rangle$.}\label{fig:schmidt}
+\end{figure}
+
+\begin{remark}[Transfer tensors]
+Write the left state at cut $l+1$ in the same way, and extract the occupation $n$ of orbital $l$. Comparing with the definition of $\widehat T$ in~\cite{alg}, and using the independence of the $L^{(l)}_S$, shows the following. The matrices $\widehat T^{(l)}_{M,n}$, computed here from Laplace expansion and Littlewood--Richardson coefficients, are the matrices of the CFT site operators $B^n[l]$~\cite[Eq.~(17)]{ZM}, \cite[p.~2]{EPRB} in the basis $\{|\sig\rangle\!\rangle\}$, restricted to the box. This holds up to scalars that depend only on $(l,M,n)$: $1/\sqrt{n!}$, the orbital norms $\mathcal N(l)$, and the zero-mode factors. Zaletel and Mong instead evaluate them in the power-sum Fock basis~\cite[Eqs.~(A6)--(A11b), pp.~245305-10--11]{ZM}, and Estienne et al.\ through the closed form~\cite[Eqs.~(8)--(9), p.~2]{EPRB}.
+\end{remark}
+
+\begin{remark}[Finite-size null vectors and counting]
+The CFT auxiliary space at level $P$ has $p(P)$ states. This gives the chiral-boson counting $1,1,2,3,5,7,11,\dots$ observed by Zaletel and Mong for the infinite cylinder~\cite[§VI, Fig.~7 caption, p.~245305-8]{ZM}. At a finite cut, only levels $P\le M(l-M)$ can occur, because $\deg L^{(l)}_S\le M(l-1)$. Proposition~\ref{prop:cft} shows that, among those levels, exactly the states $|\sig\rangle\!\rangle$ with $\sig$ inside the $M\times(l-M)$ box survive. All other directions are finite-size null vectors:
+\begin{itemize}
+\item those with more than $M$ rows, because they vanish in $M$ variables;
+\item those wider than $l-M$, by the truncation lemma.
+\end{itemize}
+These null vectors are of a different kind from the Virasoro null vectors that Estienne et al.\ remove numerically for non-abelian states~\cite[p.~3]{EPRB}. At the cut $l=N-1$ the gap is large: the CFT levels $P\le M(l-M)$, summed over $M$, hold $112{,}328$ states at $N=12$ and $1.9\times10^8$ at $N=18$, against $2^{l}=2{,}048$ and $131{,}072$.
+
+The box counting is the finite-size counting conjectured by Hermanns et al.~\cite{HCRB}. Proposition~\ref{prop:cft} identifies the mechanism behind it as truncation of the boson Fock space to a box, and Theorem~\ref{thm:main} shows that no further degeneracy occurs.
+\end{remark}
+
+\begin{remark}[Checks]
+The script \texttt{cft\_compare.py} carries out two exact checks.
+\begin{itemize}
+\item It verifies the conventions above. For $N\le5$ and every split of the variables into $x$ ($M$ of them) and $y$ ($N-M$), it checks that every coefficient of $\Delta_N^2(x,y)$ equals the Fock pairing
+\[
+  \sum_\mu\frac{(-2)^{\ell(\mu)}}{z_\mu}\,\big[x^{\lambda}\big]\big(\Delta_M^2(x)\,p_\mu(x)\big)\;\big[y^{\kappa}\big]\Big(\Delta_{N-M}^2(y)\,\textstyle\prod_jy_j^{2M}\,p_\mu(1/y)\Big).
+\]
+The sign $(-1)^{\ell(\mu)}$ comes from the annihilation part on the right.
+\item For all cuts with $l\le7$, $M\le5$ and $M(l-M)\le12$, it confirms that every out-of-box row $P_l(\Delta_M^2s_\sig)$ is identically zero. It also confirms that the CFT left vectors in the power-sum basis have rank exactly $\binom lM$.
+\end{itemize}
+\end{remark}
+
+\section{Remarks}
+
+\begin{remark}[Why the Gram structure is needed]
+A natural first attempt picks, for each $S$, one explicit right-hand monomial, such as the anti-aligned
+configuration or the mirror image of the minimal monomial of $L^{(l')}_T$. One then hopes that the
+resulting square submatrix of $(c_{\alpha\cup\beta})$ is nonsingular. It is not in general: already for
+$N=6$, $l=5$, $M=2$, such submatrices have rank $8<10$. Single monomials do not detect the right
+Schmidt vectors, whereas the coupling matrix $K$ does.
+\end{remark}
+
+\begin{remark}[Relation to the literature]
+Li and Haldane introduced the orbital entanglement spectrum of model fractional quantum Hall states~\cite{LiHaldane}.
+Hermanns, Chandran, Regnault and Bernevig conjectured that, for finite Laughlin droplets at $\nu=1/m$,
+the level counting is given by Haldane exclusion statistics of particles in a finite box, and they supported
+this numerically \cite{HCRB}. Theorem~\ref{thm:main} proves this counting for $m=2$, in every sector and
+at every cut. Iblisdir, Latorre and Or\'us gave an exact MPS for Laughlin states with bond dimension
+$2^{mN/2}$ \cite{ILO}. For $m=2$ the theorem shows that $2^{N-1}$ is the exact minimum in the orbital basis.
+Zaletel and Mong noted that this per-particle construction has complexity $b^N$~\cite[§I, p.~245305-2]{ZM}. They and Estienne et al.\ instead built orbital MPS from the CFT Fock space~\cite{ZM,EPRB}; Section~\ref{sec:cft} identifies our basis with a box truncation of that space.
+\end{remark}
+
+\begin{remark}[Algorithmic consequence]
+The theorem gives the Schmidt decomposition in closed form:
+\[
+(1\otimes\iota)\psi_{l,M}=\pm\sum_{\sig,\tau}(-1)^{|\sig|}\ip{s_\sig}{s_{\tau'}}\,L_\sig\otimes L'_\tau .
+\]
+\begin{itemize}
+\item It underlies an exact algorithm for the $\Gamma=4$ partition function, which has produced exact values up to $N=14$.
+\item That algorithm builds the right environment from the top, in a spanning set about twice the rank.
+\item The formula above instead allows a second bottom-up sweep in mirrored variables, joined to the first at cut $N-1$ through $K$.
+\end{itemize}
+\end{remark}
+
+\begin{remark}[Verification]
+\begin{itemize}
+\item The rank formula was first observed numerically for $N\le11$.
+\item The factorisation of Proposition~\ref{prop:fact} was checked against the exact coefficients $c_\lambda$ for every cut and sector with $N\le6$, together with $\rank K=\binom lM$.
+\item The closed form of Proposition~\ref{prop:K} was checked entry by entry for $N\le5$.
+\item The linear-algebra and combinatorial core of the argument has been formalised in Lean~4~\cite{lean4} with Mathlib~\cite{mathlib} (file \texttt{LaughlinRank.lean}), with no \texttt{sorry} and only Lean's standard axioms. It covers Lemma~\ref{lem:pair}, the triangularity step of Proposition~\ref{prop:indep}, Lemma~\ref{lem:gram}, the box inclusion that uses $l\le N-1$, and the passage from $\rank K$ to $r_{l,M}$. The classical inputs (LR1)--(LR3), \eqref{eq:LR}, Lemma~\ref{lem:laplace} and the alternant expansion enter the formal theorem as explicitly labelled hypotheses.
+\item To show these hypotheses are not vacuous, the formal theorem was applied to the actual matrices of $\psi_N$ for $(N,l,M)=(3,2,1),(4,3,1),(4,3,2),(5,4,2)$. Lean checks every hypothesis on this data.
+\end{itemize}
+\end{remark}
+
+\begin{thebibliography}{9}
+\bibitem{Macdonald} I.~G.~Macdonald, \emph{Symmetric Functions and Hall Polynomials}, 2nd ed., Oxford University Press, 1995. Equation and page numbers refer to this edition (Chapter~I: §1 begins p.~1, §3 p.~40, §4 p.~62, §5 p.~69, §9 p.~142; Chapter~VI: §10 begins p.~376).
+\bibitem{HLP} G.~H.~Hardy, J.~E.~Littlewood and G.~P\'olya, \emph{Inequalities}, 2nd ed., Cambridge University Press, 1952.
+\bibitem{HJ} R.~A.~Horn and C.~R.~Johnson, \emph{Matrix Analysis}, 2nd ed., Cambridge University Press, 2013.
+\bibitem{BrualdiSchneider} R.~A.~Brualdi and H.~Schneider, Determinantal identities: Gauss, Schur, Cauchy, Sylvester, Kronecker, Jacobi, Binet, Laplace, Muir, and Cayley, Linear Algebra Appl.\ \textbf{52/53}, 769--791 (1983).
+\bibitem{NC} M.~A.~Nielsen and I.~L.~Chuang, \emph{Quantum Computation and Quantum Information}, Cambridge University Press, 2000.
+\bibitem{Vidal2003} G.~Vidal, Efficient classical simulation of slightly entangled quantum computations, Phys.\ Rev.\ Lett.\ \textbf{91}, 147902 (2003).
+\bibitem{Schollwock2011} U.~Schollw\"ock, The density-matrix renormalization group in the age of matrix product states, Ann.\ Phys.\ \textbf{326}, 96--192 (2011).
+\bibitem{TF1999} G.~T\'ellez and P.~J.~Forrester, Exact finite-size study of the 2D OCP at $\Gamma=4$ and $\Gamma=6$, J.~Stat.~Phys.\ \textbf{97}, 489--521 (1999).
+\bibitem{lean4} L.~de Moura and S.~Ullrich, The Lean~4 theorem prover and programming language, in \emph{CADE~28}, LNCS 12699, pp.~625--635, Springer (2021).
+\bibitem{mathlib} The mathlib Community, The Lean mathematical library, in \emph{Proc.\ CPP 2020}, ACM (2020), doi:10.1145/3372885.3373830.
+\bibitem{LiHaldane} H.~Li and F.~D.~M.~Haldane, Entanglement spectrum as a generalization of entanglement entropy, Phys.\ Rev.\ Lett.\ \textbf{101}, 010504 (2008).
+\bibitem{HCRB} M.~Hermanns, A.~Chandran, N.~Regnault and B.~A.~Bernevig, Haldane statistics in the finite-size entanglement spectra of $1/m$ fractional quantum Hall states, Phys.\ Rev.\ B \textbf{84}, 121309(R) (2011), arXiv:1009.4199.
+\bibitem{ZM} M.~P.~Zaletel and R.~S.~K.~Mong, Exact matrix product states for quantum Hall wave functions, Phys.\ Rev.\ B \textbf{86}, 245305 (2012), arXiv:1208.4862. Page numbers are the printed article numbers 245305-1 to 245305-14.
+\bibitem{EPRB} B.~Estienne, Z.~Papi\'c, N.~Regnault and B.~A.~Bernevig, Matrix product states for trial quantum Hall states, Phys.\ Rev.\ B \textbf{87}, 161112(R) (2013), arXiv:1211.3353. Page numbers refer to arXiv v2, which is marked ``published version'' (5 pages).
+\bibitem{alg} T.~D.~Andersen, \emph{Exact computation of the $\Gamma=4$ two-dimensional one-component plasma partition function for $N\le18$: algorithms, verification and scaling}, companion write-up (2026), §3.
+\bibitem{Penrose1971} R.~Penrose, Applications of negative dimensional tensors, in \emph{Combinatorial Mathematics and its Applications}, ed.\ D.~J.~A.~Welsh, Academic Press, 1971, pp.~221--244.
+\bibitem{Orus2014} R.~Or\'us, A practical introduction to tensor networks: matrix product states and projected entangled pair states, Ann.\ Phys.\ \textbf{349}, 117--158 (2014), arXiv:1306.2164. Section and figure numbers refer to the arXiv version.
+\bibitem{ILO} S.~Iblisdir, J.~I.~Latorre and R.~Or\'us, Entropy and exact matrix-product representation of the Laughlin wave function, Phys.\ Rev.\ Lett.\ \textbf{98}, 060402 (2007), arXiv:cond-mat/0609088.
+\end{thebibliography}
+\end{document}
